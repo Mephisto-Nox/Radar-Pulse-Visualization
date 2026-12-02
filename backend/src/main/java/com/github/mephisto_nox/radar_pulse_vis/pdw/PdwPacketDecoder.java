@@ -68,11 +68,11 @@ public class PdwPacketDecoder {
         long pwNs = Integer.toUnsignedLong(payload.getInt());
         int powerTenthDbm = payload.getShort();
         int aoaHundredthDegree = Short.toUnsignedInt(payload.getShort());
-        payload.getShort();
+        int emitterRef = Short.toUnsignedInt(payload.getShort());
         payload.getShort();
 
         try {
-            return new Pdw(toaNs, rfKHz, pwNs, powerTenthDbm, aoaHundredthDegree);
+            return new Pdw(toaNs, rfKHz, pwNs, powerTenthDbm, aoaHundredthDegree, emitterRef);
         } catch (IllegalArgumentException exception) {
             throw new InvalidPdwDatagramException("PDW contains a value outside the supported range: " + exception.getMessage());
         }

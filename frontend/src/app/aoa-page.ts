@@ -4,6 +4,7 @@ import { AoaStreamService } from './aoa-stream.service';
 import { AoaSector } from './aoa-types';
 import { LanguageService } from './language.service';
 import { WaterfallStreamService } from './waterfall-stream.service';
+import { PulseDetailFiltersService } from './pulse-detail-filters.service';
 
 @Component({
   selector: 'app-aoa-page',
@@ -15,6 +16,7 @@ export class AoaPage implements OnInit, OnDestroy {
   protected readonly i18n = inject(LanguageService);
   protected readonly stream = inject(AoaStreamService);
   protected readonly pipeline = inject(WaterfallStreamService);
+  private readonly detailFilters = inject(PulseDetailFiltersService);
   protected readonly receiverId = signal('RX-01');
   protected readonly timeWindowSeconds = signal(10);
   protected readonly frequencyFromGHz = signal(0);
@@ -51,17 +53,28 @@ export class AoaPage implements OnInit, OnDestroy {
 
   protected setFrequencyFrom(value: string): void {
     const from = Number(value);
-    if (Number.isFinite(from)) this.frequencyFromGHz.set(Math.max(0, Math.min(from, this.frequencyToGHz() - .1)));
+    if (Number.isFinite(from)) {
+      const bounded = Math.max(0, Math.min(from, this.frequencyToGHz() - .1));
+      this.frequencyFromGHz.set(bounded);
+      this.detailFilters.setFrequencyRange(bounded * 1_000, this.frequencyToGHz() * 1_000);
+    }
   }
 
   protected setFrequencyTo(value: string): void {
     const to = Number(value);
-    if (Number.isFinite(to)) this.frequencyToGHz.set(Math.min(60, Math.max(to, this.frequencyFromGHz() + .1)));
+    if (Number.isFinite(to)) {
+      const bounded = Math.min(60, Math.max(to, this.frequencyFromGHz() + .1));
+      this.frequencyToGHz.set(bounded);
+      this.detailFilters.setFrequencyRange(this.frequencyFromGHz() * 1_000, bounded * 1_000);
+    }
   }
 
   protected setAmplitude(value: string): void {
     const amplitude = Number(value);
-    if (Number.isFinite(amplitude)) this.amplitudeThresholdDbm.set(amplitude);
+    if (Number.isFinite(amplitude)) {
+      this.amplitudeThresholdDbm.set(amplitude);
+      this.detailFilters.setPowerRange(amplitude, 3_276.7);
+    }
   }
 
   protected setReceiver(receiverId: string): void {
@@ -70,5 +83,6 @@ export class AoaPage implements OnInit, OnDestroy {
 
   protected setSector(sector: AoaSector | null): void {
     this.pipeline.configureAoaSector(sector);
+    this.detailFilters.setAngleRange(sector?.startDegrees ?? 0, sector?.endDegrees ?? 360);
   }
 }

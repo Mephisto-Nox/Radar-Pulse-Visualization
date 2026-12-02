@@ -9,4 +9,4 @@ RUN groupadd --system spring && useradd --system --gid spring --home-dir /app sp
 COPY --from=build /workspace/target/pulse-vision-api.jar /app/app.jar
 USER spring
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Darrow.allocation.manager.type=Unsafe", "--add-opens=java.base/java.nio=ALL-UNNAMED", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

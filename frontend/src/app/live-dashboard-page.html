@@ -55,6 +55,9 @@
   <div class="notice gap-notice" role="status"><span aria-hidden="true">▧</span>{{ i18n.t('gapWarning') }}</div>
 }
 
+<button class="detail-toggle" type="button" [attr.aria-expanded]="detailOpen()" (click)="detailOpen.update(open => !open)">{{ detailOpen() ? 'Detailfenster schliessen' : 'Pulsdetail öffnen' }}</button>
+@if (detailOpen()) { <app-pulse-detail-page [embedded]="true" /> }
+
 <main class="waterfall-page">
   <section class="waterfall-panel" aria-labelledby="waterfall-heading">
     <header class="panel-heading">
