@@ -11,6 +11,7 @@ export class AoaStreamService {
   readonly status = signal<AoaConnectionStatus>('disconnected');
   readonly tiles = signal<AoaTile[]>([]);
   readonly receivers = signal<string[]>([]);
+  readonly defaultReceiverId = signal('RX-01');
   readonly configuration = signal<AoaStreamConfiguration>({
     receiverIds: [],
     timeWindowSeconds: 10,
@@ -84,11 +85,13 @@ export class AoaStreamService {
       if (status.type !== 'status' || !Array.isArray(receiverList)
         || !receiverList.every((receiver) => typeof receiver === 'string')) return;
       this.receivers.set(receiverList);
+      const defaultReceiverId = typeof status.defaultReceiverId === 'string' ? status.defaultReceiverId : 'RX-01';
+      this.defaultReceiverId.set(defaultReceiverId);
       const current = this.configuration();
       const available = current.receiverIds.filter((receiver) => receiverList.includes(receiver));
       const receiverIds = available.length > 0
         ? available
-        : [typeof status.defaultReceiverId === 'string' ? status.defaultReceiverId : receiverList[0] ?? 'RX-01'];
+        : [defaultReceiverId];
       if (receiverIds.join('\0') !== current.receiverIds.join('\0')) {
         this.configuration.set({ ...current, receiverIds });
         this.sendConfiguration();

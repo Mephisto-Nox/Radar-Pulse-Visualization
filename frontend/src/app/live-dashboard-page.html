@@ -15,7 +15,7 @@
     <label for="receiver-select">{{ i18n.t('receiver') }}</label>
     <select id="receiver-select" [value]="stream.selectedReceiver()" (change)="setReceiver($any($event.target).value)">
       @for (receiver of stream.receivers(); track receiver) {
-        <option [value]="receiver">{{ receiver }}</option>
+        <option [value]="receiver">{{ receiver }}{{ receiver === stream.defaultReceiverId() ? ' · ' + i18n.t('defaultUdpReceiver') : '' }}</option>
       }
     </select>
   </div>
