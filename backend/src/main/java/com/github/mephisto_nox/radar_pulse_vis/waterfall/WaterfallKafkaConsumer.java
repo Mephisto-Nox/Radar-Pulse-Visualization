@@ -1,6 +1,7 @@
 package com.github.mephisto_nox.radar_pulse_vis.waterfall;
 
 import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwPacketBatch;
+import com.github.mephisto_nox.radar_pulse_vis.detail.PulseDetailStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
@@ -16,13 +17,15 @@ public class WaterfallKafkaConsumer {
 
     private final ObjectMapper objectMapper;
     private final WaterfallAggregator aggregator;
+    private final PulseDetailStore detailStore;
     private final LongAdder consumedBatches = new LongAdder();
     private final LongAdder invalidBatches = new LongAdder();
     private final LongAdder emptyPolls = new LongAdder();
 
-    public WaterfallKafkaConsumer(ObjectMapper objectMapper, WaterfallAggregator aggregator) {
+    public WaterfallKafkaConsumer(ObjectMapper objectMapper, WaterfallAggregator aggregator, PulseDetailStore detailStore) {
         this.objectMapper = objectMapper;
         this.aggregator = aggregator;
+        this.detailStore = detailStore;
     }
 
     @KafkaListener(topics = "${pulsevision.kafka.topic}", groupId = "${pulsevision.kafka.waterfall-consumer-group}")
@@ -41,6 +44,7 @@ public class WaterfallKafkaConsumer {
             }
         }
         if (!batches.isEmpty()) {
+            batches.forEach(detailStore::accept);
             aggregator.acceptAll(batches);
             consumedBatches.add(batches.size());
         }

@@ -1,7 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { PulseDetailPage } from './pulse-detail-page';
 import { LanguageService } from './language.service';
 import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service';
+import { PulseDetailFiltersService } from './pulse-detail-filters.service';
 
 const AMPLITUDE_BIN_WIDTH_TENTH_DBM = 10;
 const ROWS_PER_SECOND = 10;
@@ -11,18 +13,20 @@ const MIN_ZOOM_WIDTH_GHZ = 0.1;
 
 @Component({
   selector: 'app-live-dashboard-page',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, PulseDetailPage],
   styleUrl: './live-dashboard-page.scss',
   templateUrl: './live-dashboard-page.html',
 })
 export class LiveDashboardPage implements OnInit, OnDestroy {
   protected readonly i18n = inject(LanguageService);
   protected readonly stream = inject(WaterfallStreamService);
+  private readonly detailFilters = inject(PulseDetailFiltersService);
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('waterfallCanvas');
   protected readonly frequencyFromGHz = signal(MIN_FREQUENCY_GHZ);
   protected readonly frequencyToGHz = signal(MAX_FREQUENCY_GHZ);
   protected readonly amplitudeThresholdDbm = signal(-65);
   protected readonly isPaused = signal(false);
+  protected readonly detailOpen = signal(false);
   protected readonly selectedRange = signal<string | null>(null);
   protected readonly cursorReadout = signal('');
   protected readonly dragEndX = signal<number | null>(null);
@@ -114,6 +118,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
       const from = Math.max(MIN_FREQUENCY_GHZ, Math.min(parsed, this.frequencyToGHz() - MIN_ZOOM_WIDTH_GHZ));
       this.frequencyFromGHz.set(from);
       this.stream.configureFrequencyRange(from, this.frequencyToGHz());
+      this.detailFilters.setFrequencyRange(from * 1_000, this.frequencyToGHz() * 1_000);
     }
   }
 
@@ -123,12 +128,16 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
       const to = Math.min(MAX_FREQUENCY_GHZ, Math.max(parsed, this.frequencyFromGHz() + MIN_ZOOM_WIDTH_GHZ));
       this.frequencyToGHz.set(to);
       this.stream.configureFrequencyRange(this.frequencyFromGHz(), to);
+      this.detailFilters.setFrequencyRange(this.frequencyFromGHz() * 1_000, to * 1_000);
     }
   }
 
   protected setAmplitude(value: string): void {
     const parsed = Number(value);
-    if (Number.isFinite(parsed)) this.amplitudeThresholdDbm.set(parsed);
+    if (Number.isFinite(parsed)) {
+      this.amplitudeThresholdDbm.set(parsed);
+      this.detailFilters.setPowerRange(parsed, 3_276.7);
+    }
   }
 
   protected togglePause(): void {
@@ -190,6 +199,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     this.selectedRange.set(`${from.toFixed(1)}–${Math.max(from + 0.1, to).toFixed(1)} GHz`);
     this.dragEndX.set(null);
     this.stream.configureFrequencyRange(this.frequencyFromGHz(), this.frequencyToGHz());
+    this.detailFilters.setFrequencyRange(this.frequencyFromGHz() * 1_000, this.frequencyToGHz() * 1_000);
   }
 
   protected useFullFrequencyRange(): void {
@@ -198,6 +208,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     this.selectedRange.set(null);
     this.dragEndX.set(null);
     this.stream.configureFrequencyRange(MIN_FREQUENCY_GHZ, MAX_FREQUENCY_GHZ);
+    this.detailFilters.setFrequencyRange(MIN_FREQUENCY_GHZ * 1_000, MAX_FREQUENCY_GHZ * 1_000);
   }
 
   private drawWaterfall(): void {

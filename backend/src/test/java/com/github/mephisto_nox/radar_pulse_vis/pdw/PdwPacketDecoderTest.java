@@ -23,7 +23,7 @@ class PdwPacketDecoderTest {
         assertThat(batch.packetSequence()).isEqualTo(0xffff_ffffL);
         assertThat(batch.firstToaUs()).isEqualTo(2_939_815L);
         assertThat(batch.receivedAt()).isEqualTo(RECEIVED_AT);
-        assertThat(batch.pdws()).containsExactly(new Pdw(2_939_815_340L, 15_507_862L, 402L, -359, 10_437));
+        assertThat(batch.pdws()).containsExactly(new Pdw(2_939_815_340L, 15_507_862L, 402L, -359, 10_437, 50));
     }
 
     @Test

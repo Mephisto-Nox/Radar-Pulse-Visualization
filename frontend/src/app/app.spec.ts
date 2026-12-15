@@ -64,7 +64,7 @@ describe('App', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.brand strong')?.textContent).toContain('Pulse Vision');
-    expect(compiled.querySelectorAll('nav a').length).toBe(3);
+    expect(compiled.querySelectorAll('nav a').length).toBe(4);
     expect(compiled.querySelector('.language-switch')).toBeTruthy();
     expect(compiled.querySelector('.theme-toggle')).toBeTruthy();
   });

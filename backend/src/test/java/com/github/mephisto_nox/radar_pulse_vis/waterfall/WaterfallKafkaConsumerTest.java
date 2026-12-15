@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.github.mephisto_nox.radar_pulse_vis.pdw.Pdw;
 import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwPacketBatch;
+import com.github.mephisto_nox.radar_pulse_vis.detail.PulseDetailStore;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class WaterfallKafkaConsumerTest {
     void deserializesAndForwardsKafkaBatchToAggregator() {
         PdwPacketBatch batch = new PdwPacketBatch("RX-01", 1, 100, Instant.parse("2026-11-15T10:00:00Z"),
                 List.of(new Pdw(100_000, 9_410_000, 100, -350, 1_234)));
-        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator);
+        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator, new PulseDetailStore());
         when(objectMapper.readValue("batch-json", PdwPacketBatch.class)).thenReturn(batch);
 
         consumer.consume(List.of("batch-json"));
@@ -38,7 +39,7 @@ class WaterfallKafkaConsumerTest {
 
     @Test
     void countsMalformedKafkaBatchWithoutForwardingIt() {
-        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator);
+        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator, new PulseDetailStore());
         when(objectMapper.readValue("invalid", PdwPacketBatch.class)).thenThrow(new IllegalArgumentException("invalid"));
 
         consumer.consume(List.of("invalid"));
@@ -51,7 +52,7 @@ class WaterfallKafkaConsumerTest {
     void aggregatesAllValidRecordsFromOneKafkaPollTogether() {
         PdwPacketBatch batch = new PdwPacketBatch("RX-01", 1, 100, Instant.parse("2026-11-15T10:00:00Z"),
                 List.of(new Pdw(100_000, 9_410_000, 100, -350, 1_234)));
-        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator);
+        WaterfallKafkaConsumer consumer = new WaterfallKafkaConsumer(objectMapper, aggregator, new PulseDetailStore());
         when(objectMapper.readValue("one", PdwPacketBatch.class)).thenReturn(batch);
         when(objectMapper.readValue("two", PdwPacketBatch.class)).thenReturn(batch);
 
