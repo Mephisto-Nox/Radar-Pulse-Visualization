@@ -1,0 +1,608 @@
+openapi: 3.0.3
+info:
+  title: Receiver Stream Configuration API
+  version: 1.0.0
+  description: |
+    Schnittstelle zum Setzen der Multicast-Adresse (Stream) von Receivern.
+
+    ## Fachliches Modell
+
+    * Ein **Receiver** ist über seine `receiverId` eindeutig identifiziert.
+    * Ein aktiver Receiver ist **genau einer Multicast-Adresse** zugeordnet (`stream`).
+    * Eine Multicast-Adresse (`multicastGroup` + `port`) darf zu jedem Zeitpunkt
+      von **höchstens einem aktiven Receiver** verwendet werden.
+    * Ein Receiver hat einen von zwei Zuständen:
+
+      | Zustand    | Bedeutung                                                              |
+      |------------|------------------------------------------------------------------------|
+      | `ACTIVE`   | Der Receiver ist einer Multicast-Adresse zugeordnet und aktiv.        |
+      | `INACTIVE` | Der Receiver ist nicht aktiv, `stream` ist `null`, er bleibt in der Liste. |
+
+    Dynamische Receiver haben einen von zwei Zustaenden. Der feste UDP-Default wird
+    ebenfalls aufgefuehrt (`sourceType: UDP`, `isDefault: true`) und hat keinen
+    Multicast-Stream. Nur dynamische Receiver koennen geaendert oder geloescht werden.
+
+    ## Operationen
+
+    | Anwendungsfall                         | Aufruf                                   |
+    |----------------------------------------|------------------------------------------|
+    | Stream setzen (neu anlegen/aktivieren) | `PUT /v1/receivers/{receiverId}/stream`  |
+    | Stream ersetzen                        | `PUT /v1/receivers/{receiverId}/stream`  |
+    | Receiver deaktivieren (Datensatz behalten) | `DELETE /v1/receivers/{receiverId}/stream` |
+    | Receiver dauerhaft loeschen                | `DELETE /v1/receivers/{receiverId}`        |
+    | Receiver lesen / auflisten             | `GET /v1/receivers[/{receiverId}]`       |
+
+    ## Allgemeine Regeln
+
+    * **Idempotenz:** `PUT` und `DELETE` sind idempotent. Wiederholte Aufrufe mit
+      gleichem Inhalt liefern dasselbe Ergebnis und lösen keine weitere Änderung aus.
+    * **Ersetzen:** Beim Ersetzen wird zuerst die neue Adresse belegt und erst dann die
+      alte freigegeben (make-before-break). Schlägt das Belegen fehl, bleibt der
+      bisherige Stream unverändert aktiv.
+    * **Nebenläufigkeit:** Jede Antwort enthält die Version des Receivers als `ETag`
+      (entspricht `revision`). Mit `If-Match` kann eine Änderung optimistisch
+      abgesichert werden.
+    * **Fehler:** Fehler werden als `application/problem+json` (RFC 9457) geliefert.
+      Das Feld `code` ist ein stabiler, maschinenlesbarer Fehlercode.
+    * **Adresse freigeben:** Beim Deaktivieren wird die Multicast-Adresse sofort
+      freigegeben und kann einem anderen Receiver zugewiesen werden.
+    * **Deaktivieren und Loeschen:** DELETE .../stream setzt INACTIVE und behaelt den Datensatz. DELETE /v1/receivers/{receiverId} entfernt ihn dauerhaft; anschliessend liefert GET 404. Beim Deaktivieren wird fehlgeschlagenes Socket-Cleanup protokolliert und erneut versucht; die API antwortet dennoch mit INACTIVE.
+    * Schreibversuche auf den festen UDP-Default liefern `409 DEFAULT_RECEIVER_IMMUTABLE`.
+  contact:
+    name: Receiver Service Team
+
+servers:
+  - url: https://{host}
+    description: Receiver Service
+    variables:
+      host:
+        default: localhost:8080
+
+tags:
+  - name: Receiver
+    description: Lesen von Receivern und ihrem Zustand.
+  - name: Receiver Stream
+    description: Setzen, Ersetzen und Entfernen der Multicast-Adresse eines Receivers.
+
+paths:
+  /v1/receivers:
+    get:
+      tags: [Receiver]
+      operationId: listReceivers
+      summary: Receiver auflisten
+      description: |
+        Liefert alle Receiver, aktive und inaktive, seitenweise und aufsteigend
+        nach `receiverId` sortiert. Mit `state` lässt sich die Liste filtern,
+        mit `multicastGroup` und `port` lässt sich ermitteln, welcher Receiver
+        eine bestimmte Adresse belegt.
+      parameters:
+        - name: state
+          in: query
+          description: Nur Receiver in diesem Zustand liefern.
+          schema:
+            $ref: '#/components/schemas/ReceiverState'
+        - name: multicastGroup
+          in: query
+          description: Nur Receiver mit dieser Multicast-Gruppe liefern (nur aktive Receiver haben einen Stream).
+          schema:
+            type: string
+            example: 239.10.1.5
+        - name: port
+          in: query
+          description: Nur Receiver mit diesem Port liefern.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 65535
+        - name: page
+          in: query
+          description: Seitennummer, beginnend bei 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Anzahl Einträge pro Seite.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+      responses:
+        '200':
+          description: Seite mit Receivern.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiverPage'
+              example:
+                items:
+                  - receiverId: RX-01
+                    state: ACTIVE
+                    sourceType: UDP
+                    isDefault: true
+                    stream: null
+                    revision: 1
+                    createdAt: '2026-12-01T08:00:00Z'
+                    updatedAt: '2026-12-01T08:00:00Z'
+                  - receiverId: rx-01
+                    state: ACTIVE
+                    sourceType: MULTICAST
+                    isDefault: false
+                    stream:
+                      multicastGroup: 239.10.1.5
+                      port: 5004
+                      networkInterface: eth1
+                    revision: 3
+                    createdAt: '2026-12-01T08:00:00Z'
+                    updatedAt: '2026-12-08T09:15:00Z'
+                  - receiverId: rx-02
+                    state: INACTIVE
+                    sourceType: MULTICAST
+                    isDefault: false
+                    stream: null
+                    revision: 5
+                    createdAt: '2026-12-01T08:05:00Z'
+                    updatedAt: '2026-12-07T17:30:00Z'
+                page: 0
+                size: 20
+                totalElements: 3
+                totalPages: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/RegistryUnavailable'
+
+  /v1/receivers/{receiverId}:
+    parameters:
+      - $ref: '#/components/parameters/ReceiverId'
+    get:
+      tags: [Receiver]
+      operationId: getReceiver
+      summary: Einen Receiver lesen
+      description: Liefert den Receiver mit Zustand und aktuellem Stream. Die `revision` steht auch im `ETag`.
+      responses:
+        '200':
+          description: Der Receiver.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/RegistryUnavailable'
+    delete:
+      tags: [Receiver]
+      operationId: deleteReceiver
+      summary: Receiver dauerhaft loeschen
+      description: |
+        Entfernt den Receiver-Datensatz dauerhaft. Danach erscheint er nicht mehr
+        in Listen und Einzelabfragen liefern 404. Bei einem aktiven Receiver wird
+        zuerst die Multicast-Mitgliedschaft beendet. Scheitert leave, bleibt der
+        persistierte Receiver unveraendert und die Antwort ist 502 LEAVE_FAILED.
+        If-Match wird wie bei anderen Schreiboperationen geprueft.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Receiver und gespeicherter Zustand wurden dauerhaft entfernt.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DefaultReceiverImmutable'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '502':
+          $ref: '#/components/responses/LeaveFailed'
+        '503':
+          $ref: '#/components/responses/RegistryUnavailable'
+
+  /v1/receivers/{receiverId}/stream:
+    parameters:
+      - $ref: '#/components/parameters/ReceiverId'
+    put:
+      tags: [Receiver Stream]
+      operationId: setReceiverStream
+      summary: Multicast-Stream eines Receivers setzen oder ersetzen
+      description: |
+        Setzt die Multicast-Adresse des Receivers und aktiviert ihn.
+
+        | Ausgangslage                          | Ergebnis                                        | Status |
+        |---------------------------------------|-------------------------------------------------|--------|
+        | Receiver unbekannt                    | Receiver wird angelegt und aktiviert            | `201`  |
+        | Receiver `INACTIVE`                   | Receiver wird aktiviert                         | `200`  |
+        | Receiver `ACTIVE`, andere Adresse     | Stream wird ersetzt (make-before-break)         | `200`  |
+        | Receiver `ACTIVE`, gleiche Adresse    | Keine Änderung, `revision` bleibt gleich        | `200`  |
+
+        **Eindeutigkeit:** Wird die Adresse (`multicastGroup` + `port`) bereits von einem
+        anderen aktiven Receiver verwendet, wird die Anfrage mit `409` und dem Code
+        `STREAM_ADDRESS_IN_USE` abgelehnt. Die Antwort nennt den belegenden Receiver in
+        `conflictingReceiverId`.
+
+        **Gültige Adressen:** IPv4 `224.0.0.0` bis `239.255.255.255` oder IPv6 `ff00::/8`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MulticastStream'
+            examples:
+              ipv4:
+                summary: IPv4-Multicast mit Interface
+                value:
+                  multicastGroup: 239.10.1.5
+                  port: 5004
+                  networkInterface: eth1
+              minimal:
+                summary: Nur Gruppe und Port
+                value:
+                  multicastGroup: 239.10.1.6
+                  port: 5006
+      responses:
+        '200':
+          description: Der Stream wurde gesetzt, ersetzt oder war bereits so gesetzt. Der Receiver ist `ACTIVE`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+        '201':
+          description: Der Receiver wurde neu angelegt und ist `ACTIVE`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Location:
+              description: URI des angelegten Receivers.
+              schema:
+                type: string
+                example: /v1/receivers/rx-01
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '502':
+          $ref: '#/components/responses/JoinFailed'
+        '503':
+          $ref: '#/components/responses/RegistryUnavailable'
+
+    delete:
+      tags: [Receiver Stream]
+      operationId: removeReceiverStream
+      summary: Receiver deaktivieren
+      description: |
+        Deactivation always returns INACTIVE, even if socket cleanup initially
+        fails. Cleanup is retried in the background; failures are logged and metered.
+        Entfernt den Stream des Receivers. Der Receiver verlässt die Multicast-Gruppe,
+        wechselt auf `INACTIVE` und bleibt mit `stream = null` in der Liste.
+        Die Multicast-Adresse wird sofort für andere Receiver frei.
+
+        Der Aufruf ist idempotent: Ist der Receiver bereits `INACTIVE`, bleibt er
+        unverändert und die `revision` ändert sich nicht.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Der Receiver ist jetzt `INACTIVE`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receiver'
+              example:
+                receiverId: rx-01
+                state: INACTIVE
+                sourceType: MULTICAST
+                isDefault: false
+                stream: null
+                revision: 4
+                createdAt: '2026-12-01T08:00:00Z'
+                updatedAt: '2026-12-08T10:00:00Z'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '409':
+          $ref: '#/components/responses/DefaultReceiverImmutable'
+        '503':
+          $ref: '#/components/responses/RegistryUnavailable'
+
+components:
+  parameters:
+    ReceiverId:
+      name: receiverId
+      in: path
+      required: true
+      description: Eindeutige Kennung des Receivers.
+      schema:
+        $ref: '#/components/schemas/ReceiverId'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        Erwartete `revision` des Receivers (Wert des zuletzt gelesenen `ETag`).
+        Stimmt sie nicht mit der aktuellen Version überein, wird die Änderung mit
+        `412` abgelehnt. Beim ersten Anlegen eines Receivers entfällt der Header.
+      schema:
+        type: string
+        example: '"3"'
+
+  headers:
+    ETag:
+      description: Version des Receivers (entspricht `revision`), als Zeichenkette in Anführungszeichen.
+      schema:
+        type: string
+        example: '"4"'
+
+  schemas:
+    ReceiverId:
+      type: string
+      description: Eindeutige Kennung eines Receivers.
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+      minLength: 1
+      maxLength: 64
+      example: rx-01
+
+    ReceiverSourceType:
+      type: string
+      description: Input type; UDP is the fixed, statically configured default receiver.
+      enum: [UDP, MULTICAST]
+
+    ReceiverState:
+      type: string
+      description: |
+        Zustand des Receivers.
+        * `ACTIVE`: A multicast receiver is joined; the UDP default is active while its listener runs.
+        * `INACTIVE`: A dynamic receiver has no stream but remains in the list.
+      enum: [ACTIVE, INACTIVE]
+
+    MulticastStream:
+      type: object
+      description: Multicast-Adresse, auf der der Receiver arbeitet.
+      required: [multicastGroup, port]
+      additionalProperties: false
+      properties:
+        multicastGroup:
+          type: string
+          description: |
+            Multicast-Gruppenadresse. IPv4 im Bereich `224.0.0.0` bis `239.255.255.255`
+            oder IPv6 im Bereich `ff00::/8`.
+          example: 239.10.1.5
+        port:
+          type: integer
+          description: UDP-Port.
+          minimum: 1
+          maximum: 65535
+          example: 5004
+        networkInterface:
+          type: string
+          description: Optional. Netzwerkschnittstelle, über die die Gruppe betreten wird (Name oder IP-Adresse).
+          maxLength: 64
+          example: eth1
+
+    Receiver:
+      type: object
+      required: [receiverId, state, sourceType, isDefault, stream, revision, createdAt, updatedAt]
+      properties:
+        receiverId:
+          $ref: '#/components/schemas/ReceiverId'
+        state:
+          $ref: '#/components/schemas/ReceiverState'
+        sourceType:
+          $ref: '#/components/schemas/ReceiverSourceType'
+        isDefault:
+          type: boolean
+          description: True only for the existing read-only UDP receiver.
+        stream:
+          description: Multicast stream; null for INACTIVE receivers and for the UDP default.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/MulticastStream'
+        revision:
+          type: integer
+          format: int64
+          description: Versionszähler. Er steigt mit jeder tatsächlichen Änderung und ist die Grundlage für `ETag` und `If-Match`.
+          example: 4
+        createdAt:
+          type: string
+          format: date-time
+          description: Zeitpunkt der Anlage.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Zeitpunkt der letzten Änderung.
+
+    ReceiverPage:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receiver'
+        page:
+          type: integer
+          description: Nummer dieser Seite, beginnend bei 0.
+        size:
+          type: integer
+          description: Angeforderte Seitengröße.
+        totalElements:
+          type: integer
+          format: int64
+          description: Gesamtzahl der Treffer.
+        totalPages:
+          type: integer
+          description: Gesamtzahl der Seiten.
+
+    ErrorCode:
+      type: string
+      description: Stabiler, maschinenlesbarer Fehlercode.
+      enum:
+        - INVALID_REQUEST
+        - INVALID_RECEIVER_ID
+        - INVALID_MULTICAST_ADDRESS
+        - INVALID_PORT
+        - RECEIVER_NOT_FOUND
+        - STREAM_ADDRESS_IN_USE
+        - REVISION_MISMATCH
+        - JOIN_FAILED
+        - LEAVE_FAILED
+        - DEFAULT_RECEIVER_IMMUTABLE
+        - REGISTRY_UNAVAILABLE
+
+    Problem:
+      type: object
+      description: Fehlerbeschreibung nach RFC 9457 (Problem Details).
+      required: [title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI, die die Fehlerart identifiziert.
+          example: about:blank
+        title:
+          type: string
+          description: Kurzer, gleichbleibender Titel.
+          example: Multicast address already in use
+        status:
+          type: integer
+          description: HTTP-Statuscode.
+          example: 409
+        detail:
+          type: string
+          description: Beschreibung zu diesem konkreten Fehler.
+          example: 239.10.1.5:5004 is already used by active receiver rx-07.
+        instance:
+          type: string
+          description: Pfad der Anfrage.
+          example: /v1/receivers/rx-01/stream
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        conflictingReceiverId:
+          type: string
+          description: Nur bei `STREAM_ADDRESS_IN_USE`. Der Receiver, der die Adresse belegt.
+          example: rx-07
+
+  responses:
+    BadRequest:
+      description: Ungültige Anfrage, zum Beispiel keine Multicast-Adresse oder ungültiger Port.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Invalid multicast address
+            status: 400
+            code: INVALID_MULTICAST_ADDRESS
+            detail: 192.168.1.10 is not a multicast address.
+            instance: /v1/receivers/rx-01/stream
+    NotFound:
+      description: Der Receiver existiert nicht.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Receiver not found
+            status: 404
+            code: RECEIVER_NOT_FOUND
+            detail: Receiver rx-99 does not exist.
+            instance: /v1/receivers/rx-99
+    AddressInUse:
+      description: Die Multicast-Adresse wird bereits von einem anderen aktiven Receiver verwendet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Multicast address already in use
+            status: 409
+            code: STREAM_ADDRESS_IN_USE
+            detail: 239.10.1.5:5004 is already used by active receiver rx-07.
+            instance: /v1/receivers/rx-01/stream
+            conflictingReceiverId: rx-07
+    Conflict:
+      description: Multicast address conflict or attempt to change the read-only default receiver.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DefaultReceiverImmutable:
+      description: The configured UDP default receiver cannot be changed or deleted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Default receiver is read-only
+            status: 409
+            code: DEFAULT_RECEIVER_IMMUTABLE
+            detail: The configured UDP receiver cannot be changed.
+            instance: /v1/receivers/RX-01/stream
+    RegistryUnavailable:
+      description: The shared in-memory receiver registry is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Receiver registry unavailable
+            status: 503
+            code: REGISTRY_UNAVAILABLE
+            detail: Receiver configuration is temporarily unavailable.
+            instance: /v1/receivers
+    PreconditionFailed:
+      description: '`If-Match` passt nicht zur aktuellen `revision`. Der Receiver wurde zwischenzeitlich geändert.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Revision mismatch
+            status: 412
+            code: REVISION_MISMATCH
+            detail: Expected revision 3 but current revision is 4.
+            instance: /v1/receivers/rx-01/stream
+    LeaveFailed:
+      description: The multicast membership could not be left; the receiver record remains unchanged.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Leaving multicast group failed
+            status: 502
+            code: LEAVE_FAILED
+            detail: Could not leave multicast group for receiver rx-01.
+            instance: /v1/receivers/rx-01
+    JoinFailed:
+      description: |
+        Die Multicast-Gruppe konnte nicht betreten werden, zum Beispiel weil das Interface
+        fehlt oder Rechte fehlen. Der bisherige Zustand bleibt unverändert.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Joining multicast group failed
+            status: 502
+            code: JOIN_FAILED
+            detail: Network interface eth9 not found.
+            instance: /v1/receivers/rx-01/stream

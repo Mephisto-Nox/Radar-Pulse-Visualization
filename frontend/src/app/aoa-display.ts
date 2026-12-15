@@ -82,6 +82,17 @@ export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
       this.selectedReceiverIds.set([receiverId]);
     }
   });
+  private readonly receiverAvailabilityEffect = effect(() => {
+    const available = this.stream.receivers();
+    const selected = this.selectedReceiverIds();
+    if (available.length === 0) return;
+    const retained = selected.filter((receiverId) => available.includes(receiverId));
+    const next = retained.length > 0 ? retained : [this.stream.defaultReceiverId()];
+    if (next.join('\0') !== selected.join('\0')) {
+      this.selectedReceiverIds.set(next);
+      if (next.length === 1 && next[0] !== this.receiverId()) this.receiverChanged.emit(next[0]);
+    }
+  });
   private readonly pauseEffect = effect(() => {
     if (this.isPaused() && this.pausedTiles() === null) {
       this.pausedTiles.set([...this.stream.tiles()]);

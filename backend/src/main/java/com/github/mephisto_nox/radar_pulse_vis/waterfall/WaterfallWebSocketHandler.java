@@ -16,6 +16,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import com.github.mephisto_nox.radar_pulse_vis.receiver.ReceiverStreamService;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -31,16 +32,19 @@ public class WaterfallWebSocketHandler extends AbstractWebSocketHandler {
     private final WaterfallAggregator aggregator;
     private final WaterfallTileEncoder encoder;
     private final ObjectMapper objectMapper;
+    private final ReceiverStreamService receiverService;
     private final ConcurrentMap<String, ClientState> sessions = new ConcurrentHashMap<>();
     private volatile List<String> lastReceiverList = List.of();
 
     public WaterfallWebSocketHandler(
             WaterfallAggregator aggregator,
             WaterfallTileEncoder encoder,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ReceiverStreamService receiverService) {
         this.aggregator = aggregator;
         this.encoder = encoder;
         this.objectMapper = objectMapper;
+        this.receiverService = receiverService;
     }
 
     @Override
@@ -113,7 +117,7 @@ public class WaterfallWebSocketHandler extends AbstractWebSocketHandler {
     @Scheduled(fixedRate = WaterfallAggregator.ROW_DURATION_MILLIS)
     public void sendAvailableRows() {
         aggregator.advanceClock();
-        List<String> receiverIds = aggregator.receiverIds();
+        List<String> receiverIds = receiverService.selectableReceiverIds();
         if (!receiverIds.equals(lastReceiverList)) {
             lastReceiverList = receiverIds;
             sessions.values().forEach(state -> sendReceiverStatus(state.session));
@@ -157,7 +161,8 @@ public class WaterfallWebSocketHandler extends AbstractWebSocketHandler {
     private void sendReceiverStatus(WebSocketSession session) {
         try {
             session.sendMessage(new TextMessage(objectMapper.writeValueAsString(
-                    Map.of("type", "status", "receivers", aggregator.receiverIds(), "defaultReceiverId", "RX-01"))));
+                    Map.of("type", "status", "receivers", receiverService.selectableReceiverIds(),
+                            "defaultReceiverId", receiverService.defaultReceiverId()))));
         } catch (IOException | RuntimeException exception) {
             sessions.remove(session.getId());
             closeSession(session);

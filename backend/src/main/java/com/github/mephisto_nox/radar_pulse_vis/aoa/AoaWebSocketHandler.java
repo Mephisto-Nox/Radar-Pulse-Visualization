@@ -17,6 +17,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import com.github.mephisto_nox.radar_pulse_vis.receiver.ReceiverStreamService;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -32,13 +33,16 @@ public class AoaWebSocketHandler extends AbstractWebSocketHandler {
     private final AoaAggregator aggregator;
     private final AoaTileEncoder encoder;
     private final ObjectMapper objectMapper;
+    private final ReceiverStreamService receiverService;
     private final ConcurrentMap<String, ClientState> sessions = new ConcurrentHashMap<>();
     private volatile List<String> lastReceiverList = List.of();
 
-    public AoaWebSocketHandler(AoaAggregator aggregator, AoaTileEncoder encoder, ObjectMapper objectMapper) {
+    public AoaWebSocketHandler(AoaAggregator aggregator, AoaTileEncoder encoder, ObjectMapper objectMapper,
+            ReceiverStreamService receiverService) {
         this.aggregator = aggregator;
         this.encoder = encoder;
         this.objectMapper = objectMapper;
+        this.receiverService = receiverService;
     }
 
     @Override
@@ -115,7 +119,7 @@ public class AoaWebSocketHandler extends AbstractWebSocketHandler {
     @Scheduled(fixedRate = AoaAggregator.ROW_DURATION_MILLIS)
     public void sendAvailableRows() {
         aggregator.advanceClock();
-        List<String> receiverIds = aggregator.receiverIds();
+        List<String> receiverIds = receiverService.selectableReceiverIds();
         if (!receiverIds.equals(lastReceiverList)) {
             lastReceiverList = receiverIds;
             sessions.values().forEach(state -> sendReceiverStatus(state.session));
@@ -147,8 +151,8 @@ public class AoaWebSocketHandler extends AbstractWebSocketHandler {
 
     private void sendReceiverStatus(WebSocketSession session) {
         try {
-            List<String> receivers = aggregator.receiverIds();
-            String defaultReceiverId = receivers.isEmpty() ? "RX-01" : receivers.getFirst();
+            List<String> receivers = receiverService.selectableReceiverIds();
+            String defaultReceiverId = receiverService.defaultReceiverId();
             session.sendMessage(new TextMessage(objectMapper.writeValueAsString(Map.of(
                     "type", "status",
                     "receivers", receivers,
@@ -170,7 +174,7 @@ public class AoaWebSocketHandler extends AbstractWebSocketHandler {
 
     private List<String> normalizeReceiverIds(List<String> requested, List<String> available) {
         if (requested == null || requested.isEmpty()) {
-            return available.isEmpty() ? List.of("RX-01") : List.of(available.getFirst());
+            return available.isEmpty() ? List.of(receiverService.defaultReceiverId()) : List.of(receiverService.defaultReceiverId());
         }
         List<String> distinct = new ArrayList<>();
         for (String receiverId : requested) {
@@ -179,7 +183,7 @@ public class AoaWebSocketHandler extends AbstractWebSocketHandler {
             }
             if (distinct.size() == 16) break;
         }
-        return distinct.isEmpty() ? List.of("RX-01") : List.copyOf(distinct);
+        return distinct.isEmpty() ? List.of(receiverService.defaultReceiverId()) : List.copyOf(distinct);
     }
 
     private double finiteOr(Double value, double fallback) {

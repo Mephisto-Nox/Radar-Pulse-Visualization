@@ -17,7 +17,7 @@
       <span>{{ i18n.t('receiver') }}</span>
       <select multiple size="2" (change)="setSelectedReceivers($event)" [attr.aria-label]="i18n.t('aoaReceiversHint')">
         @for (receiver of stream.receivers(); track receiver) {
-          <option [value]="receiver" [selected]="activeReceiverIds().includes(receiver)">{{ receiver }}</option>
+          <option [value]="receiver" [selected]="activeReceiverIds().includes(receiver)">{{ receiver }}{{ receiver === stream.defaultReceiverId() ? ' · ' + i18n.t('defaultUdpReceiver') : '' }}</option>
         }
       </select>
     </label>

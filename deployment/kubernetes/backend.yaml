@@ -20,9 +20,20 @@ spec:
           env:
             - name: JAVA_TOOL_OPTIONS
               value: -XX:MaxRAMPercentage=60.0
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: PULSEVISION_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
           ports:
             - name: http
               containerPort: 8080
+            - name: pdw-udp
+              containerPort: 5005
+              protocol: UDP
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -50,3 +61,50 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+    - name: pdw-udp
+      port: 5005
+      targetPort: pdw-udp
+      protocol: UDP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse-vision-redis
+  labels:
+    app.kubernetes.io/name: pulse-vision-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pulse-vision-redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pulse-vision-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4.3-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app.kubernetes.io/name: pulse-vision-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

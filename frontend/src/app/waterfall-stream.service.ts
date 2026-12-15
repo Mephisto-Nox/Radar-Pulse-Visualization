@@ -34,6 +34,7 @@ export class WaterfallStreamService {
   readonly status = signal<WaterfallConnectionStatus>('disconnected');
   readonly rows = signal<WaterfallRow[]>([]);
   readonly receivers = signal<string[]>(['RX-01']);
+  readonly defaultReceiverId = signal('RX-01');
   readonly selectedReceiver = signal('RX-01');
   readonly timeWindowSeconds = signal(10);
   readonly frequencyFromGHz = signal(0);
@@ -153,10 +154,12 @@ export class WaterfallStreamService {
     try {
       const status: unknown = JSON.parse(message);
       if (!isStatusMessage(status)) return;
-      const receiverIds = status.receivers.length > 0 ? status.receivers : [status.defaultReceiverId || 'RX-01'];
+      const defaultReceiverId = status.defaultReceiverId || 'RX-01';
+      this.defaultReceiverId.set(defaultReceiverId);
+      const receiverIds = status.receivers.length > 0 ? status.receivers : [defaultReceiverId];
       this.receivers.set(receiverIds);
       if (!receiverIds.includes(this.selectedReceiver())) {
-        const selected = receiverIds[0] ?? status.defaultReceiverId ?? 'RX-01';
+        const selected = receiverIds.includes(defaultReceiverId) ? defaultReceiverId : receiverIds[0] ?? defaultReceiverId;
         this.selectedReceiver.set(selected);
         this.sendConfiguration();
       }

@@ -23,6 +23,7 @@ describe('App', () => {
             status: signal('disconnected'),
             tiles: signal([]),
             receivers: signal(['RX-01']),
+            defaultReceiverId: signal('RX-01'),
             connect: () => undefined,
             disconnect: () => undefined,
             configure: () => undefined,
@@ -34,6 +35,7 @@ describe('App', () => {
             status: signal('disconnected'),
             rows: signal([]),
             receivers: signal(['RX-01']),
+            defaultReceiverId: signal('RX-01'),
             selectedReceiver: signal('RX-01'),
             timeWindowSeconds: signal(10),
             pipelineMetrics: signal({ receivedDatagrams: 0, rejectedDatagrams: 0, decodedPdws: 0, publishedBatches: 0, consumedBatches: 0 }),
@@ -86,6 +88,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Wasserfall');
     expect(compiled.textContent).toContain('Amplitudenschwelle');
+    expect(compiled.querySelector('#receiver-select')?.textContent).toContain('UDP-Standard');
     expect(compiled.textContent).not.toContain('Einfallswinkel (AOA)');
     await TestBed.inject(Router).navigateByUrl('/aoa');
     await fixture.whenStable();
