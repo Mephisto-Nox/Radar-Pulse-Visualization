@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { PulseDetailPage } from './pulse-detail-page';
 import { LanguageService } from './language.service';
 import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service';
@@ -11,20 +11,35 @@ const MIN_FREQUENCY_GHZ = 0;
 const MAX_FREQUENCY_GHZ = 60;
 const MIN_ZOOM_WIDTH_GHZ = 0.1;
 
+export interface WaterfallFrequencyBand {
+  fromGHz: number;
+  toGHz: number;
+}
+
 @Component({
   selector: 'app-live-dashboard-page',
   imports: [DecimalPipe, PulseDetailPage],
   styleUrl: './live-dashboard-page.scss',
   templateUrl: './live-dashboard-page.html',
+  host: { '[class.integrated]': 'integrated()' },
 })
 export class LiveDashboardPage implements OnInit, OnDestroy {
   protected readonly i18n = inject(LanguageService);
   protected readonly stream = inject(WaterfallStreamService);
   private readonly detailFilters = inject(PulseDetailFiltersService);
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('waterfallCanvas');
-  protected readonly frequencyFromGHz = signal(MIN_FREQUENCY_GHZ);
-  protected readonly frequencyToGHz = signal(MAX_FREQUENCY_GHZ);
-  protected readonly amplitudeThresholdDbm = signal(-65);
+  readonly integrated = input(false);
+  readonly displayFrequencyFromGHz = input<number | null>(null);
+  readonly displayFrequencyToGHz = input<number | null>(null);
+  readonly displayAmplitudeThresholdDbm = input<number | null>(null);
+  readonly selectedFrequencyBand = input<WaterfallFrequencyBand | null>(null);
+  readonly frequencyBandSelected = output<WaterfallFrequencyBand | null>();
+  protected readonly localFrequencyFromGHz = signal(MIN_FREQUENCY_GHZ);
+  protected readonly localFrequencyToGHz = signal(MAX_FREQUENCY_GHZ);
+  protected readonly localAmplitudeThresholdDbm = signal(-65);
+  protected readonly frequencyFromGHz = computed(() => this.displayFrequencyFromGHz() ?? this.localFrequencyFromGHz());
+  protected readonly frequencyToGHz = computed(() => this.displayFrequencyToGHz() ?? this.localFrequencyToGHz());
+  protected readonly amplitudeThresholdDbm = computed(() => this.displayAmplitudeThresholdDbm() ?? this.localAmplitudeThresholdDbm());
   protected readonly isPaused = signal(false);
   protected readonly detailOpen = signal(false);
   protected readonly selectedRange = signal<string | null>(null);
@@ -39,6 +54,22 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const start = this.pointerStartX();
     const end = this.dragEndX();
     return start === null || end === null ? 0 : Math.abs(start - end) * 100;
+  });
+  protected readonly selectedBandLeft = computed(() => {
+    const band = this.selectedFrequencyBand();
+    const from = this.frequencyFromGHz();
+    const to = this.frequencyToGHz();
+    if (!band || to <= from) return 0;
+    return Math.max(0, Math.min(100, (Math.max(from, band.fromGHz) - from) / (to - from) * 100));
+  });
+  protected readonly selectedBandWidth = computed(() => {
+    const band = this.selectedFrequencyBand();
+    const from = this.frequencyFromGHz();
+    const to = this.frequencyToGHz();
+    if (!band || to <= from) return 0;
+    const visibleFrom = Math.max(from, band.fromGHz);
+    const visibleTo = Math.min(to, band.toGHz);
+    return visibleTo <= visibleFrom ? 0 : (visibleTo - visibleFrom) / (to - from) * 100;
   });
   protected readonly pausedRows = signal<WaterfallRow[] | null>(null);
   protected readonly displayRows = computed(() => this.pausedRows() ?? this.stream.rows());
@@ -116,7 +147,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const parsed = Number(value);
     if (Number.isFinite(parsed)) {
       const from = Math.max(MIN_FREQUENCY_GHZ, Math.min(parsed, this.frequencyToGHz() - MIN_ZOOM_WIDTH_GHZ));
-      this.frequencyFromGHz.set(from);
+      this.localFrequencyFromGHz.set(from);
       this.stream.configureFrequencyRange(from, this.frequencyToGHz());
       this.detailFilters.setFrequencyRange(from * 1_000, this.frequencyToGHz() * 1_000);
     }
@@ -126,7 +157,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const parsed = Number(value);
     if (Number.isFinite(parsed)) {
       const to = Math.min(MAX_FREQUENCY_GHZ, Math.max(parsed, this.frequencyFromGHz() + MIN_ZOOM_WIDTH_GHZ));
-      this.frequencyToGHz.set(to);
+      this.localFrequencyToGHz.set(to);
       this.stream.configureFrequencyRange(this.frequencyFromGHz(), to);
       this.detailFilters.setFrequencyRange(this.frequencyFromGHz() * 1_000, to * 1_000);
     }
@@ -135,7 +166,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   protected setAmplitude(value: string): void {
     const parsed = Number(value);
     if (Number.isFinite(parsed)) {
-      this.amplitudeThresholdDbm.set(parsed);
+      this.localAmplitudeThresholdDbm.set(parsed);
       this.detailFilters.setPowerRange(parsed, 3_276.7);
     }
   }
@@ -194,19 +225,67 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const widthGHz = this.frequencyToGHz() - this.frequencyFromGHz();
     const from = Math.max(MIN_FREQUENCY_GHZ, Math.floor((this.frequencyFromGHz() + low * widthGHz) * 10) / 10);
     const to = Math.min(MAX_FREQUENCY_GHZ, Math.ceil((this.frequencyFromGHz() + high * widthGHz) * 10) / 10);
-    this.frequencyFromGHz.set(from);
-    this.frequencyToGHz.set(Math.max(from + MIN_ZOOM_WIDTH_GHZ, to));
-    this.selectedRange.set(`${from.toFixed(1)}–${Math.max(from + 0.1, to).toFixed(1)} GHz`);
+    const selectedBand = { fromGHz: from, toGHz: Math.max(from + MIN_ZOOM_WIDTH_GHZ, to) };
+    if (this.integrated()) {
+      this.dragEndX.set(null);
+      this.frequencyBandSelected.emit(selectedBand);
+      return;
+    }
+    this.localFrequencyFromGHz.set(from);
+    this.localFrequencyToGHz.set(selectedBand.toGHz);
+    this.selectedRange.set(`${from.toFixed(1)}–${selectedBand.toGHz.toFixed(1)} GHz`);
     this.dragEndX.set(null);
-    this.stream.configureFrequencyRange(this.frequencyFromGHz(), this.frequencyToGHz());
-    this.detailFilters.setFrequencyRange(this.frequencyFromGHz() * 1_000, this.frequencyToGHz() * 1_000);
+    this.stream.configureFrequencyRange(from, selectedBand.toGHz);
+    this.detailFilters.setFrequencyRange(from * 1_000, selectedBand.toGHz * 1_000);
+  }
+
+  protected onCanvasKeydown(event: KeyboardEvent): void {
+    if (!this.integrated()) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.frequencyBandSelected.emit(null);
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowRight' ? 1 : -1;
+    const selected = this.selectedFrequencyBand();
+    const step = MIN_ZOOM_WIDTH_GHZ;
+    if (!selected) {
+      const centeredFrom = this.frequencyFromGHz() + (this.frequencyToGHz() - this.frequencyFromGHz() - step) / 2;
+      const fromGHz = Math.max(MIN_FREQUENCY_GHZ,
+        Math.min(Math.round(centeredFrom * 10) / 10, MAX_FREQUENCY_GHZ - step));
+      this.frequencyBandSelected.emit({ fromGHz, toGHz: fromGHz + step });
+      return;
+    }
+    const fromTenths = Math.round(selected.fromGHz * 10);
+    const widthTenths = Math.max(1, Math.round((selected.toGHz - selected.fromGHz) * 10));
+    if (event.shiftKey) {
+      const nextFromTenths = direction < 0 ? Math.max(0, fromTenths - 1) : fromTenths;
+      const nextToTenths = direction > 0
+        ? Math.min(MAX_FREQUENCY_GHZ * 10, fromTenths + widthTenths + 1)
+        : Math.min(MAX_FREQUENCY_GHZ * 10, fromTenths + widthTenths);
+      const fromGHz = nextFromTenths / 10;
+      const toGHz = nextToTenths / 10;
+      if (toGHz - fromGHz >= step) this.frequencyBandSelected.emit({ fromGHz, toGHz });
+      return;
+    }
+    const nextFromTenths = Math.max(0, Math.min(fromTenths + direction, MAX_FREQUENCY_GHZ * 10 - widthTenths));
+    this.frequencyBandSelected.emit({
+      fromGHz: nextFromTenths / 10,
+      toGHz: (nextFromTenths + widthTenths) / 10,
+    });
   }
 
   protected useFullFrequencyRange(): void {
-    this.frequencyFromGHz.set(MIN_FREQUENCY_GHZ);
-    this.frequencyToGHz.set(MAX_FREQUENCY_GHZ);
+    this.localFrequencyFromGHz.set(MIN_FREQUENCY_GHZ);
+    this.localFrequencyToGHz.set(MAX_FREQUENCY_GHZ);
     this.selectedRange.set(null);
     this.dragEndX.set(null);
+    if (this.integrated()) {
+      this.frequencyBandSelected.emit(null);
+      return;
+    }
     this.stream.configureFrequencyRange(MIN_FREQUENCY_GHZ, MAX_FREQUENCY_GHZ);
     this.detailFilters.setFrequencyRange(MIN_FREQUENCY_GHZ * 1_000, MAX_FREQUENCY_GHZ * 1_000);
   }

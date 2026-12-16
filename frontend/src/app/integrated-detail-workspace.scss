@@ -1,0 +1,25 @@
+:host { display: block; min-width: 0; }
+.detail-section { margin-top: 20px; }
+.section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.section-heading h2 { margin: 0; color: #2e4054; font-size: 15px; font-weight: 720; }
+.section-heading p { margin: 4px 0 0; color: #8997a4; font-size: 10px; }
+.detail-actions { display: flex; align-items: center; gap: 10px; }
+.count-label { color: #78889a; font-size: 10px; white-space: nowrap; }
+.add-button { display: inline-flex; min-height: 31px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #cfe2de; border-radius: 5px; color: #287c74; background: #f3faf8; font-size: 10px; font-weight: 650; cursor: pointer; }
+.add-button:hover { border-color: #9dc9c1; background: #e9f5f2; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.detail-card-wrap { position: relative; min-width: 0; height: clamp(150px, 22vh, 220px); }
+.remove-button { position: absolute; top: 8px; right: 8px; z-index: 1; display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid transparent; border-radius: 4px; color: #78889a; background: transparent; font-size: 17px; line-height: 1; cursor: pointer; }
+.remove-button:hover { border-color: #efd2ce; color: #b35a4d; background: #fff5f3; }
+:host-context(:root[data-theme='dark']) .section-heading h2 { color: #e0e8ef; }
+:host-context(:root[data-theme='dark']) .section-heading p,
+:host-context(:root[data-theme='dark']) .count-label { color: #9aa8b6; }
+:host-context(:root[data-theme='dark']) .add-button { border-color: #3d655f; color: #8dd9cb; background: #1a302f; }
+:host-context(:root[data-theme='dark']) .add-button:hover { background: #23413d; }
+:host-context(:root[data-theme='dark']) .remove-button { color: #a8b5c1; }
+:host-context(:root[data-theme='dark']) .remove-button:hover { border-color: #664340; color: #f0a69b; background: #382624; }
+@media (max-width: 640px) {
+  .section-heading { align-items: flex-start; flex-direction: column; }
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-card-wrap { height: 180px; }
+}

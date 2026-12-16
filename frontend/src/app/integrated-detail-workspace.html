@@ -1,0 +1,26 @@
+<section class="detail-section" aria-labelledby="integrated-detail-heading">
+  <header class="section-heading">
+    <div>
+      <h2 id="integrated-detail-heading">{{ i18n.t('integratedDetailTitle') }}</h2>
+      <p>{{ i18n.t('integratedDetailSubtitle') }}</p>
+    </div>
+    <div class="detail-actions">
+      <span class="count-label" aria-live="polite">{{ i18n.t('integratedViewsCount', { count: panels().length }) }}</span>
+      @if (panels().length < 4 && availableCharts().length > 0) {
+        <button class="add-button" type="button" (click)="addPanel()">
+          <span aria-hidden="true">＋</span>{{ i18n.t('integratedAddDetail') }}
+        </button>
+      }
+    </div>
+  </header>
+  <div class="detail-grid">
+    @for (panel of panels(); track panel.id) {
+      <div class="detail-card-wrap">
+        <app-integrated-detail-chart [type]="panel.type" [pulses]="detail.pulses()" [status]="detail.status()" />
+        @if (panels().length > 1) {
+          <button class="remove-button" type="button" [attr.aria-label]="removeLabel(panel.type)" (click)="removePanel(panel.id)">×</button>
+        }
+      </div>
+    }
+  </div>
+</section>

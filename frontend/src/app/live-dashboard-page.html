@@ -1,3 +1,4 @@
+@if (!integrated()) {
 <header class="screen-heading">
   <div>
     <p class="eyebrow">{{ i18n.t('mainScreen') }}</p>
@@ -57,6 +58,7 @@
 
 <button class="detail-toggle" type="button" [attr.aria-expanded]="detailOpen()" (click)="detailOpen.update(open => !open)">{{ detailOpen() ? 'Detailfenster schliessen' : 'Pulsdetail öffnen' }}</button>
 @if (detailOpen()) { <app-pulse-detail-page [embedded]="true" /> }
+}
 
 <main class="waterfall-page">
   <section class="waterfall-panel" aria-labelledby="waterfall-heading">
@@ -72,7 +74,10 @@
         <span>{{ i18n.t('now') }}</span><span>−{{ stream.timeWindowSeconds() / 4 }} s</span><span>−{{ stream.timeWindowSeconds() / 2 }} s</span><span>−{{ stream.timeWindowSeconds() * 3 / 4 }} s</span><span>−{{ stream.timeWindowSeconds() }} s</span>
       </div>
       <div class="plot-wrap">
-        <canvas #waterfallCanvas class="waterfall-canvas" (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)" [attr.aria-label]="i18n.t('dashboardTitle') + ', ' + i18n.t('frequency') + ' über Zeit'" role="img"></canvas>
+        <canvas #waterfallCanvas class="waterfall-canvas" (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)" (keydown)="onCanvasKeydown($event)" [attr.aria-label]="i18n.t('dashboardTitle') + ', ' + i18n.t('frequency') + ' über Zeit'" [attr.aria-describedby]="integrated() ? 'waterfall-keyboard-hint' : null" [attr.tabindex]="integrated() ? 0 : null" role="img"></canvas>
+        @if (integrated() && selectedBandWidth() > 0) {
+          <span class="selected-frequency-band" [style.left.%]="selectedBandLeft()" [style.width.%]="selectedBandWidth()" aria-hidden="true"></span>
+        }
         @if (pointerStartX() !== null && selectionWidth() > 0) {
           <span class="zoom-selection" [style.left.%]="selectionLeft()" [style.width.%]="selectionWidth()" aria-hidden="true"></span>
         }
@@ -100,6 +105,9 @@
     <footer class="plot-footer">
       <div class="density-legend"><span>{{ i18n.t('densityLegend') }}</span><div class="legend-gradient" aria-hidden="true"></div><small>0</small><small>log</small><small>max</small></div>
       <output class="cursor-readout" aria-live="polite">{{ cursorReadout() || (i18n.t('frequency') + ': ' + frequencyFromGHz().toFixed(1) + '–' + frequencyToGHz().toFixed(1) + ' GHz') }}</output>
+      @if (integrated()) {
+        <span id="waterfall-keyboard-hint" class="keyboard-hint">{{ i18n.t('integratedBrushKeyboardHint') }}</span>
+      }
     </footer>
   </section>
 

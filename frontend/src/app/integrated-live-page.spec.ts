@@ -1,0 +1,198 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AoaStreamService } from './aoa-stream.service';
+import { AoaSector } from './aoa-types';
+import { IntegratedLivePage } from './integrated-live-page';
+import { PulseDetailFiltersService } from './pulse-detail-filters.service';
+import { PulseDetailStreamService } from './pulse-detail-stream.service';
+import { WaterfallStreamService } from './waterfall-stream.service';
+
+describe('IntegratedLivePage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the toolbar display range independent from the waterfall brush filter', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, waterfall, aoa } = await setup();
+    const filters = TestBed.inject(PulseDetailFiltersService);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const from = element.querySelector<HTMLInputElement>('#integrated-frequency-from')!;
+    from.value = '9';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(waterfall.configureFrequencyRange).toHaveBeenLastCalledWith(9, 10.2);
+    expect(filters.frequencyFromMHz()).toBe(0);
+
+    const canvas = element.querySelector<HTMLCanvasElement>('.waterfall-canvas')!;
+    mockPlotBounds(canvas, 100, 100);
+    canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 20, clientY: 40, button: 0, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientX: 70, clientY: 40, button: 0, bubbles: true }));
+    fixture.detectChanges();
+
+    expect(filters.frequencyFromMHz()).toBe(9_200);
+    expect(filters.frequencyToMHz()).toBe(9_900);
+    expect(waterfall.configureFrequencyRange).toHaveBeenCalledTimes(2);
+    expect(aoa.configuration().frequencyFromGHz).toBe(9.2);
+    expect(aoa.configuration().frequencyToGHz).toBe(9.9);
+    expect(element.querySelector<HTMLInputElement>('#integrated-frequency-from')?.value).toBe('9');
+
+    from.value = '10';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(filters.frequencyFromMHz()).toBe(9_200);
+    expect(filters.frequencyToMHz()).toBe(9_900);
+    expect(aoa.configuration().frequencyFromGHz).toBe(10);
+    expect(element.querySelector('.aoa-notice')?.textContent).toContain('außerhalb');
+    fixture.destroy();
+  });
+
+  it('supports keyboard frequency selection and clearing on the waterfall', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture } = await setup();
+    const filters = TestBed.inject(PulseDetailFiltersService);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const canvas = element.querySelector<HTMLCanvasElement>('.waterfall-canvas')!;
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(filters.frequencyFromMHz()).toBe(9_500);
+    expect(filters.frequencyToMHz()).toBe(9_600);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(filters.frequencyFromMHz()).toBe(9_600);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(filters.frequencyFromMHz()).toBe(0);
+    expect(filters.frequencyToMHz()).toBe(60_000);
+    fixture.destroy();
+  });
+
+  it('sends an AOA sector selection to the shared angle filter and waterfall stream', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, waterfall } = await setup();
+    const filters = TestBed.inject(PulseDetailFiltersService);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const canvas = element.querySelector<HTMLCanvasElement>('.polar-canvas')!;
+    mockPlotBounds(canvas, 200, 200);
+    canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 82, clientY: 2, button: 0, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientX: 118, clientY: 2, button: 0, bubbles: true }));
+    fixture.detectChanges();
+
+    expect(filters.angleFromDegrees()).toBeGreaterThan(340);
+    expect(filters.angleToDegrees()).toBeLessThan(20);
+    expect(waterfall.configureAoaSector).toHaveBeenLastCalledWith({
+      startDegrees: filters.angleFromDegrees(),
+      endDegrees: filters.angleToDegrees(),
+    });
+    fixture.destroy();
+  });
+
+  it('limits detail views to four and uses one shared detail connection', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, detail } = await setup();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(detail.connect).toHaveBeenCalledTimes(1);
+    expect(element.querySelectorAll('.detail-card').length).toBe(2);
+
+    const addButton = element.querySelector<HTMLButtonElement>('.add-button')!;
+    addButton.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.add-button')!.click();
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.detail-card').length).toBe(4);
+    expect(element.querySelector('.add-button')).toBeNull();
+    expect(detail.connect).toHaveBeenCalledTimes(1);
+
+    element.querySelector<HTMLButtonElement>('.remove-button')!.click();
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.detail-card').length).toBe(3);
+    fixture.destroy();
+  });
+});
+
+async function setup() {
+  const selectedReceiver = signal('RX-01');
+  const timeWindowSeconds = signal(10);
+  const aoaSector = signal<AoaSector | null>(null);
+  const waterfall = {
+    status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
+    rows: signal([]),
+    receivers: signal(['RX-01', 'RX-02']),
+    defaultReceiverId: signal('RX-01'),
+    selectedReceiver,
+    timeWindowSeconds,
+    frequencyFromGHz: signal(0),
+    frequencyToGHz: signal(60),
+    aoaSector,
+    udpStatus: signal<'UP' | 'DOWN' | 'UNKNOWN'>('UP'),
+    kafkaStatus: signal<'UP' | 'DOWN' | 'UNKNOWN'>('UP'),
+    pipelineMetrics: signal({ receivedDatagrams: 1, rejectedDatagrams: 0, decodedPdws: 1, publishedBatches: 1, consumedBatches: 1 }),
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    configure: vi.fn((receiverId: string, seconds: number) => {
+      selectedReceiver.set(receiverId);
+      timeWindowSeconds.set(seconds);
+    }),
+    configureFrequencyRange: vi.fn(),
+    configureAoaSector: vi.fn((sector: AoaSector | null) => aoaSector.set(sector)),
+    clearRows: vi.fn(),
+  };
+  const aoaConfiguration = signal({
+    receiverIds: ['RX-01'],
+    timeWindowSeconds: 10,
+    frequencyFromGHz: 0,
+    frequencyToGHz: 60,
+    amplitudeThresholdDbm: -65,
+    minAmplitudeDbm: -80,
+    maxAmplitudeDbm: -30,
+    radiusMode: 'amplitude' as const,
+  });
+  const aoa = {
+    status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
+    tiles: signal([]),
+    receivers: signal(['RX-01', 'RX-02']),
+    defaultReceiverId: signal('RX-01'),
+    configuration: aoaConfiguration,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    configure: vi.fn((configuration) => aoaConfiguration.set(configuration)),
+  };
+  const detail = {
+    status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
+    pulses: signal([]),
+    revision: signal(0),
+    statistics: signal(null),
+    loadStatus: signal(null),
+    receivers: signal(['RX-01']),
+    currentToaNs: () => null,
+    connect: vi.fn(),
+    update: vi.fn(),
+    disconnect: vi.fn(),
+  };
+  await TestBed.configureTestingModule({
+    imports: [IntegratedLivePage],
+    providers: [
+      { provide: WaterfallStreamService, useValue: waterfall },
+      { provide: AoaStreamService, useValue: aoa },
+      { provide: PulseDetailStreamService, useValue: detail },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(IntegratedLivePage);
+  return { fixture, waterfall, aoa, detail };
+}
+
+function mockPlotBounds(canvas: HTMLCanvasElement, width: number, height: number): void {
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height,
+    toJSON: () => ({}),
+  } as DOMRect);
+  Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn(), configurable: true });
+}
