@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AoaStreamService } from './aoa-stream.service';
 import { AoaSector } from './aoa-types';
+import { IntegratedDetailChart } from './integrated-detail-chart';
 import { IntegratedLivePage } from './integrated-live-page';
 import { PulseDetailFiltersService } from './pulse-detail-filters.service';
 import { PulseDetailStreamService } from './pulse-detail-stream.service';
@@ -11,6 +13,7 @@ import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service
 
 describe('IntegratedLivePage', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -202,6 +205,23 @@ describe('IntegratedLivePage', () => {
     expect(element.querySelectorAll('.detail-card').length).toBe(3);
     fixture.destroy();
   });
+
+  it('updates detail chart time without receiving another pulse batch', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, detail } = await setup();
+    fixture.detectChanges();
+    const chart = fixture.debugElement.query(By.directive(IntegratedDetailChart))
+      .componentInstance as IntegratedDetailChart;
+
+    detail.currentToaNs.mockReturnValue(1_000_000_000n);
+    await vi.advanceTimersByTimeAsync(33);
+    fixture.detectChanges();
+
+    expect(detail.pulses()).toEqual([]);
+    expect(chart.currentToaNs()).toBe(1_000_000_000n);
+    fixture.destroy();
+  });
 });
 
 async function setup() {
@@ -258,7 +278,7 @@ async function setup() {
     statistics: signal(null),
     loadStatus: signal(null),
     receivers: signal(['RX-01']),
-    currentToaNs: () => null,
+    currentToaNs: vi.fn((): bigint | null => null),
     connect: vi.fn(),
     update: vi.fn(),
     disconnect: vi.fn(),

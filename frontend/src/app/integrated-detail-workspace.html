@@ -16,7 +16,11 @@
   <div class="detail-grid" [class.multi-row]="panels().length > 2">
     @for (panel of panels(); track panel.id) {
       <div class="detail-card-wrap">
-        <app-integrated-detail-chart [type]="panel.type" [pulses]="detail.pulses()" [status]="detail.status()" />
+        <app-integrated-detail-chart
+          [type]="panel.type"
+          [pulses]="detail.pulses()"
+          [currentToaNs]="chartNowNs()"
+          [status]="detail.status()" />
         @if (panels().length > 1) {
           <button class="remove-button" type="button" [attr.aria-label]="removeLabel(panel.type)" (click)="removePanel(panel.id)">×</button>
         }

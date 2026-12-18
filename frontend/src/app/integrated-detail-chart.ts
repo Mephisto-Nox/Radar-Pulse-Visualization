@@ -17,6 +17,8 @@ export const INTEGRATED_DETAIL_CHARTS = [
 
 export type IntegratedDetailChartType = typeof INTEGRATED_DETAIL_CHARTS[number]['type'];
 
+export const INTEGRATED_DETAIL_WINDOW_MS = 250;
+
 @Component({
   selector: 'app-integrated-detail-chart',
   templateUrl: './integrated-detail-chart.html',
@@ -27,6 +29,7 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
   readonly type = input<IntegratedDetailChartType>('power');
   readonly pulses = input<DetailPulse[]>([]);
+  readonly currentToaNs = input<bigint | null>(null);
   readonly status = input<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
   private readonly chart = computed(() => INTEGRATED_DETAIL_CHARTS.find((item) => item.type === this.type()) ?? INTEGRATED_DETAIL_CHARTS[0]);
   protected readonly statusKey = computed<TranslationKey>(() => {
@@ -40,6 +43,7 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
   private frameId?: number;
   private readonly drawEffect = effect(() => {
     this.pulses();
+    this.currentToaNs();
     this.type();
     this.scheduleDraw();
   });
@@ -94,6 +98,12 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
         value: Number(pulse.toaNs - pulses[index].toaNs) / 1_000,
       })).filter((point) => point.value > 0 && point.value <= 3_000)
       : pulses.map((pulse) => ({ toaNs: pulse.toaNs, value: chartValue(pulse, this.chart().type) }));
+    const timeWindowNs = BigInt(INTEGRATED_DETAIL_WINDOW_MS) * 1_000_000n;
+    const timeEndNs = this.currentToaNs() ?? points.at(-1)?.toaNs ?? null;
+    const timeStartNs = timeEndNs === null ? null : timeEndNs - timeWindowNs;
+    const visiblePoints = timeStartNs === null || timeEndNs === null
+      ? []
+      : points.filter((point) => point.toaNs >= timeStartNs && point.toaNs <= timeEndNs);
     const left = 36;
     const right = 8;
     const top = 8;
@@ -102,7 +112,7 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
     const plotHeight = Math.max(1, chartHeight - top - bottom);
     let min = this.chart().type === 'power' ? -80 : this.chart().type === 'angle' ? 0 : Number.POSITIVE_INFINITY;
     let max = this.chart().type === 'power' ? -20 : this.chart().type === 'angle' ? 360 : Number.NEGATIVE_INFINITY;
-    for (const point of points) {
+    for (const point of visiblePoints) {
       min = Math.min(min, point.value);
       max = Math.max(max, point.value);
     }
@@ -133,16 +143,13 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
       context.fillText(formatChartValue(value, this.chart().type), left - 5, y);
     }
 
-    if (points.length === 0) return;
-    const firstToa = points[0].toaNs;
-    const lastToa = points.at(-1)!.toaNs;
-    const timeSpan = Number(lastToa - firstToa) || 1;
-    const pointStep = Math.max(1, Math.ceil(points.length / 1_500));
+    if (visiblePoints.length === 0 || timeStartNs === null) return;
+    const pointStep = Math.max(1, Math.ceil(visiblePoints.length / 1_500));
     context.fillStyle = this.chart().color;
     context.globalAlpha = .8;
-    for (let index = 0; index < points.length; index += pointStep) {
-      const point = points[index];
-      const x = left + Number(point.toaNs - firstToa) / timeSpan * plotWidth;
+    for (let index = 0; index < visiblePoints.length; index += pointStep) {
+      const point = visiblePoints[index];
+      const x = left + Number(point.toaNs - timeStartNs) / Number(timeWindowNs) * plotWidth;
       const y = top + (max - point.value) / (max - min) * plotHeight;
       context.beginPath();
       context.arc(x, y, 1.7, 0, Math.PI * 2);

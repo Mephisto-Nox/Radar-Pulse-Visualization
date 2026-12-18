@@ -1,5 +1,10 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { IntegratedDetailChart, INTEGRATED_DETAIL_CHARTS, IntegratedDetailChartType } from './integrated-detail-chart';
+import {
+  INTEGRATED_DETAIL_WINDOW_MS,
+  IntegratedDetailChart,
+  INTEGRATED_DETAIL_CHARTS,
+  IntegratedDetailChartType,
+} from './integrated-detail-chart';
 import { LanguageService } from './language.service';
 import { PulseDetailFiltersService } from './pulse-detail-filters.service';
 import { DetailSubscription, PulseDetailStreamService } from './pulse-detail-stream.service';
@@ -24,12 +29,14 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
     { id: 1, type: 'power' },
     { id: 2, type: 'pri' },
   ]);
+  protected readonly chartNowNs = signal<bigint | null>(null);
   protected readonly availableCharts = computed(() => {
     const active = new Set(this.panels().map((panel) => panel.type));
     return INTEGRATED_DETAIL_CHARTS.filter((chart) => !active.has(chart.type));
   });
   private nextPanelId = 3;
   private initialized = false;
+  private chartClockTimer?: number;
   private filterUpdateTimer?: number;
   private readonly syncFilters = effect(() => {
     this.receiverId();
@@ -48,10 +55,15 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
   ngOnInit(): void {
     const mock = new URLSearchParams(window.location.search).get('mock') === '1';
     this.detail.connect(this.subscription(), mock);
+    this.chartNowNs.set(this.detail.currentToaNs());
+    this.chartClockTimer = window.setInterval(() => {
+      this.chartNowNs.set(this.detail.currentToaNs());
+    }, 33);
     this.initialized = true;
   }
 
   ngOnDestroy(): void {
+    window.clearInterval(this.chartClockTimer);
     window.clearTimeout(this.filterUpdateTimer);
     this.detail.disconnect();
   }
@@ -75,7 +87,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
   private subscription(): DetailSubscription {
     return {
       receiverId: this.receiverId(),
-      windowMs: 250,
+      windowMs: INTEGRATED_DETAIL_WINDOW_MS,
       selectionMode: 'range',
       emitterRef: 0,
       frequencyFromMHz: 0,
