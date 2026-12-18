@@ -13,7 +13,7 @@
       }
     </div>
   </header>
-  <div class="detail-grid">
+  <div class="detail-grid" [class.multi-row]="panels().length > 2">
     @for (panel of panels(); track panel.id) {
       <div class="detail-card-wrap">
         <app-integrated-detail-chart [type]="panel.type" [pulses]="detail.pulses()" [status]="detail.status()" />

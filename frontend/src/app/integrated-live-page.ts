@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AoaDisplay } from './aoa-display';
 import { AoaRadiusMode, AoaSector } from './aoa-types';
 import { IntegratedDetailWorkspace } from './integrated-detail-workspace';
@@ -13,7 +14,7 @@ const MIN_FREQUENCY_WIDTH_GHZ = 0.1;
 
 @Component({
   selector: 'app-integrated-live-page',
-  imports: [AoaDisplay, IntegratedDetailWorkspace, LiveDashboardPage],
+  imports: [AoaDisplay, IntegratedDetailWorkspace, LiveDashboardPage, RouterLink],
   templateUrl: './integrated-live-page.html',
   styleUrl: './integrated-live-page.scss',
 })

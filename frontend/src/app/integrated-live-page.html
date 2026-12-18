@@ -1,5 +1,10 @@
 <main class="integrated-live">
   <section class="live-toolbar" [attr.aria-label]="i18n.t('integratedToolbar')">
+    <a class="home-button" routerLink="/start" [attr.aria-label]="i18n.t('integratedHome')" [attr.title]="i18n.t('integratedHome')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+      </svg>
+    </a>
     <label class="toolbar-control receiver-control">
       <span>{{ i18n.t('receiver') }}</span>
       <select [value]="receiverId()" (change)="setReceiver($any($event.target).value)">

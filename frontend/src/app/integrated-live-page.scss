@@ -1,6 +1,10 @@
 :host { display: block; min-width: 0; }
 .integrated-live { min-width: 0; }
 .live-toolbar { position: relative; z-index: 1; display: flex; min-height: 57px; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 18px; padding: 9px 12px; border: 1px solid #e2e8ed; border-radius: 7px; background: #fff; }
+.home-button { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border: 1px solid #dce4e9; border-radius: 5px; color: #4a5b6d; background: #fff; }
+.home-button:hover { border-color: #b7cfca; color: #176f71; background: #f3f8f7; }
+.home-button svg { width: 17px; height: 17px; fill: currentColor; }
+.home-button:focus-visible { outline: 2px solid #16877f; outline-offset: 2px; }
 .toolbar-control { display: flex; min-width: 0; align-items: center; gap: 8px; color: #78889a; font-size: 9px; font-weight: 720; letter-spacing: .06em; text-transform: uppercase; }
 .toolbar-control select, .frequency-inputs input { height: 31px; border: 1px solid #dce4e9; border-radius: 5px; color: #34465b; background: #fff; font: inherit; font-size: 11px; }
 .toolbar-control select { min-width: 110px; padding: 0 8px; }
@@ -51,8 +55,10 @@
 :host-context(:root[data-theme='dark']) .live-indicator.connected { border-color: #31574e; color: #8bd1bb; background: #1a302c; }
 :host-context(:root[data-theme='dark']) .live-indicator.warning { border-color: #685334; color: #f0ca82; background: #342d21; }
 :host-context(:root[data-theme='dark']) .settings-button,
+:host-context(:root[data-theme='dark']) .home-button,
 :host-context(:root[data-theme='dark']) .drawer-close,
 :host-context(:root[data-theme='dark']) .drawer-footer button { border-color: #3a4857; color: #c1ccd6; background: #19232e; }
+:host-context(:root[data-theme='dark']) .home-button:hover { border-color: #52716f; color: #a8e1d6; background: #273a40; }
 :host-context(:root[data-theme='dark']) .clear-filter { border-color: #3d655f; color: #8dd9cb; background: #1a302f; }
 :host-context(:root[data-theme='dark']) .live-heading h1,
 :host-context(:root[data-theme='dark']) .drawer-heading h2 { color: #e0e8ef; }
@@ -74,6 +80,7 @@
 }
 @media (max-width: 760px) {
   .live-toolbar { align-items: stretch; gap: 9px; }
+  .home-button { align-self: flex-start; }
   .toolbar-control { flex: 1 1 100%; justify-content: space-between; }
   .frequency-control { align-items: center; }
   .amplitude-control { width: 100%; }

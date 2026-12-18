@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AoaStreamService } from './aoa-stream.service';
 import { AoaSector } from './aoa-types';
@@ -11,6 +12,17 @@ import { WaterfallStreamService } from './waterfall-stream.service';
 describe('IntegratedLivePage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('offers a home icon link back to the start page', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture } = await setup();
+    fixture.detectChanges();
+
+    const homeLink = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.home-button');
+    expect(homeLink?.getAttribute('href')).toBe('/start');
+    expect(homeLink?.getAttribute('aria-label')).toBe('Zur Startseite');
+    fixture.destroy();
   });
 
   it('keeps the toolbar display range independent from the waterfall brush filter', async () => {
@@ -183,6 +195,7 @@ async function setup() {
       { provide: WaterfallStreamService, useValue: waterfall },
       { provide: AoaStreamService, useValue: aoa },
       { provide: PulseDetailStreamService, useValue: detail },
+      provideRouter([]),
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(IntegratedLivePage);
