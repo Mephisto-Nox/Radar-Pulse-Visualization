@@ -23,6 +23,7 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
   protected readonly stream = inject(WaterfallStreamService);
   protected readonly filters = inject(PulseDetailFiltersService);
   protected readonly receiverId = this.stream.selectedReceiver;
+  protected readonly isPaused = signal(false);
   protected readonly frequencyFromGHz = signal(8.8);
   protected readonly frequencyToGHz = signal(10.2);
   protected readonly amplitudeThresholdDbm = signal(-65);
@@ -88,6 +89,10 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
   protected setReceiver(receiverId: string): void {
     if (!this.stream.receivers().includes(receiverId)) return;
     this.stream.configure(receiverId, this.timeWindowSeconds());
+  }
+
+  protected togglePause(): void {
+    this.isPaused.update((paused) => !paused);
   }
 
   protected setFrequencyFrom(value: string): void {

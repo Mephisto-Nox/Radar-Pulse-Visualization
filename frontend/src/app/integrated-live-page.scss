@@ -23,8 +23,11 @@
 .live-indicator.warning { border-color: #f0dfbf; color: #936c2e; background: #fffaf0; }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #a7b2be; }
 .live-indicator.connected .live-dot { background: #35aa88; box-shadow: 0 0 0 3px #def3eb; }
-.settings-button, .clear-filter { display: inline-flex; min-height: 31px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; border: 1px solid #dce4e9; border-radius: 5px; color: #4a5b6d; background: #fff; font-size: 10px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.settings-button, .live-pause-button, .clear-filter { display: inline-flex; min-height: 31px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; border: 1px solid #dce4e9; border-radius: 5px; color: #4a5b6d; background: #fff; font-size: 10px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .settings-button:hover, .clear-filter:hover { border-color: #b7cfca; background: #f5faf9; }
+.live-pause-button:hover { border-color: #b7cfca; background: #f5faf9; }
+.live-pause-button:focus-visible { outline: 2px solid #16877f; outline-offset: 2px; }
+.live-pause-button.paused { border-color: #e5cfaa; color: #876329; background: #fff9ee; }
 .clear-filter { border-color: #cfe2de; color: #287c74; background: #f3faf8; }
 .live-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 17px 0 9px; }
 .live-heading h1 { margin: 0; color: #2e4054; font-size: 15px; font-weight: 720; }
@@ -55,11 +58,13 @@
 :host-context(:root[data-theme='dark']) .live-indicator.connected { border-color: #31574e; color: #8bd1bb; background: #1a302c; }
 :host-context(:root[data-theme='dark']) .live-indicator.warning { border-color: #685334; color: #f0ca82; background: #342d21; }
 :host-context(:root[data-theme='dark']) .settings-button,
+:host-context(:root[data-theme='dark']) .live-pause-button,
 :host-context(:root[data-theme='dark']) .home-button,
 :host-context(:root[data-theme='dark']) .drawer-close,
 :host-context(:root[data-theme='dark']) .drawer-footer button { border-color: #3a4857; color: #c1ccd6; background: #19232e; }
 :host-context(:root[data-theme='dark']) .home-button:hover { border-color: #52716f; color: #a8e1d6; background: #273a40; }
 :host-context(:root[data-theme='dark']) .clear-filter { border-color: #3d655f; color: #8dd9cb; background: #1a302f; }
+:host-context(:root[data-theme='dark']) .live-pause-button.paused { border-color: #685334; color: #f0ca82; background: #342d21; }
 :host-context(:root[data-theme='dark']) .live-heading h1,
 :host-context(:root[data-theme='dark']) .drawer-heading h2 { color: #e0e8ef; }
 :host-context(:root[data-theme='dark']) .live-heading p,

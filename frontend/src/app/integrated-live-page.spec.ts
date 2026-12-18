@@ -3,12 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AoaDisplay } from './aoa-display';
 import { AoaStreamService } from './aoa-stream.service';
 import { AoaSector } from './aoa-types';
 import { IntegratedDetailChart } from './integrated-detail-chart';
+import { IntegratedDetailWorkspace } from './integrated-detail-workspace';
 import { IntegratedLivePage } from './integrated-live-page';
+import { LiveDashboardPage } from './live-dashboard-page';
 import { PulseDetailFiltersService } from './pulse-detail-filters.service';
-import { PulseDetailStreamService } from './pulse-detail-stream.service';
+import { DetailPulse, PulseDetailStreamService } from './pulse-detail-stream.service';
 import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service';
 
 describe('IntegratedLivePage', () => {
@@ -222,6 +225,58 @@ describe('IntegratedLivePage', () => {
     expect(chart.currentToaNs()).toBe(1_000_000_000n);
     fixture.destroy();
   });
+
+  it('pauses and resumes the waterfall, AOA and detail views together', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, detail } = await setup();
+    fixture.detectChanges();
+
+    const dashboard = fixture.debugElement.query(By.directive(LiveDashboardPage))
+      .componentInstance as LiveDashboardPage;
+    const aoaDisplay = fixture.debugElement.query(By.directive(AoaDisplay))
+      .componentInstance as AoaDisplay;
+    const detailWorkspace = fixture.debugElement.query(By.directive(IntegratedDetailWorkspace))
+      .componentInstance as IntegratedDetailWorkspace;
+    const detailChart = fixture.debugElement.query(By.directive(IntegratedDetailChart))
+      .componentInstance as IntegratedDetailChart;
+    const pauseButton = (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.live-pause-button')!;
+
+    const firstPulse = detailPulse(950_000_000n);
+    const nextPulse = detailPulse(1_050_000_000n);
+    detail.currentToaNs.mockReturnValue(1_000_000_000n);
+    detail.pulses.set([firstPulse]);
+    fixture.detectChanges();
+    pauseButton.click();
+    fixture.detectChanges();
+
+    expect(pauseButton.getAttribute('aria-pressed')).toBe('true');
+    expect(dashboard.paused()).toBe(true);
+    expect(aoaDisplay.isPaused()).toBe(true);
+    expect(detailWorkspace.isPaused()).toBe(true);
+    expect(detailChart.currentToaNs()).toBe(1_000_000_000n);
+
+    detail.currentToaNs.mockReturnValue(1_100_000_000n);
+    detail.pulses.set([firstPulse, nextPulse]);
+    await vi.advanceTimersByTimeAsync(100);
+    fixture.detectChanges();
+    expect(detailChart.currentToaNs()).toBe(1_000_000_000n);
+    expect(detailChart.pulses()).toEqual([firstPulse]);
+    expect(detail.update).toHaveBeenLastCalledWith(expect.objectContaining({ paused: true }));
+
+    pauseButton.click();
+    fixture.detectChanges();
+    expect(pauseButton.getAttribute('aria-pressed')).toBe('false');
+    expect(dashboard.paused()).toBe(false);
+    expect(aoaDisplay.isPaused()).toBe(false);
+    expect(detailWorkspace.isPaused()).toBe(false);
+    expect(detailChart.currentToaNs()).toBe(1_100_000_000n);
+    expect(detailChart.pulses()).toEqual([firstPulse, nextPulse]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(detail.update).toHaveBeenLastCalledWith(expect.objectContaining({ paused: false }));
+    fixture.destroy();
+  });
 });
 
 async function setup() {
@@ -273,7 +328,7 @@ async function setup() {
   };
   const detail = {
     status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
-    pulses: signal([]),
+    pulses: signal<DetailPulse[]>([]),
     revision: signal(0),
     statistics: signal(null),
     loadStatus: signal(null),
@@ -319,4 +374,16 @@ function dragFrequency(canvas: HTMLCanvasElement, startX: number, endX: number, 
     ctrlKey: additive,
     bubbles: true,
   }));
+}
+
+function detailPulse(toaNs: bigint): DetailPulse {
+  return {
+    receiverId: 'RX-01',
+    toaNs,
+    frequencyKHz: 9_400_000,
+    pulseWidthNs: 500,
+    powerTenthDbm: -500,
+    aoaHundredthDegree: 12_000,
+    emitterRef: 1,
+  };
 }

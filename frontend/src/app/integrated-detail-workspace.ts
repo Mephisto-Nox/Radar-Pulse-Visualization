@@ -7,7 +7,7 @@ import {
 } from './integrated-detail-chart';
 import { LanguageService } from './language.service';
 import { PulseDetailFiltersService } from './pulse-detail-filters.service';
-import { DetailSubscription, PulseDetailStreamService } from './pulse-detail-stream.service';
+import { DetailPulse, DetailSubscription, PulseDetailStreamService } from './pulse-detail-stream.service';
 
 interface DetailPanel {
   id: number;
@@ -25,11 +25,14 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
   protected readonly filters = inject(PulseDetailFiltersService);
   protected readonly i18n = inject(LanguageService);
   readonly receiverId = input('RX-01');
+  readonly isPaused = input(false);
   protected readonly panels = signal<DetailPanel[]>([
     { id: 1, type: 'power' },
     { id: 2, type: 'pri' },
   ]);
   protected readonly chartNowNs = signal<bigint | null>(null);
+  private readonly pausedPulses = signal<DetailPulse[] | null>(null);
+  protected readonly displayPulses = computed(() => this.pausedPulses() ?? this.detail.pulses());
   protected readonly availableCharts = computed(() => {
     const active = new Set(this.panels().map((panel) => panel.type));
     return INTEGRATED_DETAIL_CHARTS.filter((chart) => !active.has(chart.type));
@@ -38,8 +41,18 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
   private initialized = false;
   private chartClockTimer?: number;
   private filterUpdateTimer?: number;
+  private readonly pauseEffect = effect(() => {
+    if (this.isPaused()) {
+      this.pausedPulses.set(untracked(() => this.detail.pulses()));
+      this.chartNowNs.set(untracked(() => this.detail.currentToaNs()));
+    } else {
+      this.pausedPulses.set(null);
+      this.chartNowNs.set(this.detail.currentToaNs());
+    }
+  });
   private readonly syncFilters = effect(() => {
     this.receiverId();
+    this.isPaused();
     this.filters.frequencyFromMHz();
     this.filters.frequencyToMHz();
     this.filters.frequencyRangesMHz();
@@ -57,7 +70,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
     this.detail.connect(this.subscription(), mock);
     this.chartNowNs.set(this.detail.currentToaNs());
     this.chartClockTimer = window.setInterval(() => {
-      this.chartNowNs.set(this.detail.currentToaNs());
+      if (!this.isPaused()) this.chartNowNs.set(this.detail.currentToaNs());
     }, 33);
     this.initialized = true;
   }
@@ -103,7 +116,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
       pulseWidthToUs: this.filters.pulseWidthToUs(),
       powerFromDbm: this.filters.powerFromDbm(),
       powerToDbm: this.filters.powerToDbm(),
-      paused: false,
+      paused: this.isPaused(),
     };
   }
 

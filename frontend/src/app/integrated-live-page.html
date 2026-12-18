@@ -34,6 +34,10 @@
       </button>
     }
     <div class="toolbar-actions">
+      <button class="live-pause-button" [class.paused]="isPaused()" type="button"
+        [attr.aria-pressed]="isPaused()" (click)="togglePause()">
+        <span aria-hidden="true">{{ isPaused() ? '▶' : 'Ⅱ' }}</span>{{ i18n.t(isPaused() ? 'resume' : 'pause') }}
+      </button>
       <span class="live-indicator" [class.connected]="stream.status() === 'connected'" [class.warning]="stream.status() === 'error'" role="status">
         <span class="live-dot" aria-hidden="true"></span>{{ statusText() }}
       </span>
@@ -56,10 +60,12 @@
       [displayFrequencyFromGHz]="frequencyFromGHz()"
       [displayFrequencyToGHz]="frequencyToGHz()"
       [displayAmplitudeThresholdDbm]="amplitudeThresholdDbm()"
+      [paused]="isPaused()"
       [selectedFrequencyBands]="selectedFrequencyBands()"
       (frequencyBandsSelected)="setFrequencySelection($event)" />
     <app-aoa-display
       [integrated]="true"
+      [isPaused]="isPaused()"
       [receiverId]="receiverId()"
       [timeWindowSeconds]="timeWindowSeconds()"
       [frequencyFromGHz]="aoaFrequencyRange().fromGHz"
@@ -71,7 +77,7 @@
       (sectorChanged)="setSector($event)" />
   </section>
 
-  <app-integrated-detail-workspace [receiverId]="receiverId()" />
+  <app-integrated-detail-workspace [receiverId]="receiverId()" [isPaused]="isPaused()" />
 </main>
 
 @if (settingsOpen()) {

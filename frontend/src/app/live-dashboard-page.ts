@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { PulseDetailPage } from './pulse-detail-page';
 import { LanguageService } from './language.service';
 import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service';
@@ -32,6 +32,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   readonly displayFrequencyFromGHz = input<number | null>(null);
   readonly displayFrequencyToGHz = input<number | null>(null);
   readonly displayAmplitudeThresholdDbm = input<number | null>(null);
+  readonly paused = input(false);
   readonly selectedFrequencyBands = input<WaterfallFrequencyBand[]>([]);
   readonly frequencyBandsSelected = output<WaterfallFrequencyBand[]>();
   protected readonly localFrequencyFromGHz = signal(MIN_FREQUENCY_GHZ);
@@ -40,7 +41,8 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   protected readonly frequencyFromGHz = computed(() => this.displayFrequencyFromGHz() ?? this.localFrequencyFromGHz());
   protected readonly frequencyToGHz = computed(() => this.displayFrequencyToGHz() ?? this.localFrequencyToGHz());
   protected readonly amplitudeThresholdDbm = computed(() => this.displayAmplitudeThresholdDbm() ?? this.localAmplitudeThresholdDbm());
-  protected readonly isPaused = signal(false);
+  protected readonly localPaused = signal(false);
+  protected readonly isPaused = computed(() => this.paused() || this.localPaused());
   protected readonly detailOpen = signal(false);
   protected readonly selectedRange = signal<string | null>(null);
   protected readonly cursorReadout = signal('');
@@ -140,6 +142,16 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   protected readonly pointerStartX = signal<number | null>(null);
   private readonly filteredCountsCache = new WeakMap<WaterfallRow, { startAmplitudeBin: number; counts: Uint32Array }>();
   private additiveSelection = false;
+  private readonly pauseEffect = effect(() => {
+    const externallyPaused = this.paused();
+    const locallyPaused = this.localPaused();
+    if (externallyPaused) {
+      this.pausedRows.set(untracked(() => [...this.stream.rows()]));
+    } else if (!locallyPaused) {
+      this.pausedRows.set(null);
+      this.clockNow.set(Date.now());
+    }
+  });
   private readonly drawEffect = effect(() => {
     this.displayRows();
     this.frequencyFromGHz();
@@ -153,7 +165,9 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.stream.connect();
-    this.clockTimer = window.setInterval(() => this.clockNow.set(Date.now()), 500);
+    this.clockTimer = window.setInterval(() => {
+      if (!this.isPaused()) this.clockNow.set(Date.now());
+    }, 500);
   }
 
   ngOnDestroy(): void {
@@ -198,12 +212,12 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   }
 
   protected togglePause(): void {
-    if (this.isPaused()) {
-      this.isPaused.set(false);
+    if (this.localPaused()) {
+      this.localPaused.set(false);
       this.pausedRows.set(null);
     } else {
       this.pausedRows.set([...this.stream.rows()]);
-      this.isPaused.set(true);
+      this.localPaused.set(true);
     }
   }
 

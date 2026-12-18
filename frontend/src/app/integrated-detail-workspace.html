@@ -18,7 +18,7 @@
       <div class="detail-card-wrap">
         <app-integrated-detail-chart
           [type]="panel.type"
-          [pulses]="detail.pulses()"
+          [pulses]="displayPulses()"
           [currentToaNs]="chartNowNs()"
           [status]="detail.status()" />
         @if (panels().length > 1) {
