@@ -7,7 +7,7 @@ import { AoaSector } from './aoa-types';
 import { IntegratedLivePage } from './integrated-live-page';
 import { PulseDetailFiltersService } from './pulse-detail-filters.service';
 import { PulseDetailStreamService } from './pulse-detail-stream.service';
-import { WaterfallStreamService } from './waterfall-stream.service';
+import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service';
 
 describe('IntegratedLivePage', () => {
   afterEach(() => {
@@ -22,6 +22,40 @@ describe('IntegratedLivePage', () => {
     const homeLink = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.home-button');
     expect(homeLink?.getAttribute('href')).toBe('/start');
     expect(homeLink?.getAttribute('aria-label')).toBe('Zur Startseite');
+    fixture.destroy();
+  });
+
+  it('labels whole-GHz axis ticks and shows the logarithmic density mapping', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, waterfall } = await setup();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(Array.from(element.querySelectorAll('.frequency-axis span'), (tick) => tick.textContent?.trim()))
+      .toEqual(['8.8 GHz', '9 GHz', '10 GHz', '10.2 GHz']);
+
+    const counts = new Uint16Array(600 * 41);
+    counts[15 * 600 + 90] = 2;
+    counts[15 * 600 + 100] = 100;
+    waterfall.rows.set([{
+      receiverId: 'RX-01',
+      startTimeMs: Date.now(),
+      durationMs: 100,
+      inputPulseCount: 102,
+      frequencyBinCount: 600,
+      amplitudeBinCount: 41,
+      minFrequencyKHz: 0,
+      maxFrequencyKHz: 60_000_000,
+      minPowerTenthDbm: -800,
+      maxPowerTenthDbm: -400,
+      gap: false,
+      counts,
+    }]);
+    fixture.detectChanges();
+
+    expect(Array.from(element.querySelectorAll('.legend-values small'), (tick) => tick.textContent?.trim()))
+      .toEqual(['0', '2', '15', '100']);
+    expect(element.querySelector('.density-legend')?.textContent).toContain('logarithmische Farbskala');
     fixture.destroy();
   });
 
@@ -176,7 +210,7 @@ async function setup() {
   const aoaSector = signal<AoaSector | null>(null);
   const waterfall = {
     status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
-    rows: signal([]),
+    rows: signal<WaterfallRow[]>([]),
     receivers: signal(['RX-01', 'RX-02']),
     defaultReceiverId: signal('RX-01'),
     selectedReceiver,

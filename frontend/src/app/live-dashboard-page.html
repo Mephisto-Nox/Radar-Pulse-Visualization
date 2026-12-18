@@ -100,12 +100,22 @@
       </div>
     </div>
     <div class="frequency-axis">
-      @for (tick of [0, 0.25, 0.5, 0.75, 1]; track tick) {
-        <span>{{ (frequencyFromGHz() + (frequencyToGHz() - frequencyFromGHz()) * tick) | number:'1.0-1' }} GHz</span>
+      @for (tick of frequencyTicks(); track tick.value) {
+        <span [style.left.%]="tick.position" [class.edge-start]="tick.position === 0" [class.edge-end]="tick.position === 100">{{ tick.label }} GHz</span>
       }
     </div>
     <footer class="plot-footer">
-      <div class="density-legend"><span>{{ i18n.t('densityLegend') }}</span><div class="legend-gradient" aria-hidden="true"></div><small>0</small><small>log</small><small>max</small></div>
+      <div class="density-legend">
+        <span>{{ i18n.t('densityLegend') }}</span>
+        <div class="density-scale">
+          <div class="legend-gradient" aria-hidden="true"></div>
+          <div class="legend-values" aria-hidden="true">
+            @for (value of densityLegendValues(); track $index) {
+              <small [style.left.%]="densityLegendPositions[$index]" [class.edge-start]="$index === 0" [class.edge-end]="$index === 3">{{ value }}</small>
+            }
+          </div>
+        </div>
+      </div>
       <output class="cursor-readout" aria-live="polite">{{ cursorReadout() || (i18n.t('frequency') + ': ' + frequencyFromGHz().toFixed(1) + '–' + frequencyToGHz().toFixed(1) + ' GHz') }}</output>
       @if (integrated()) {
         <span id="waterfall-keyboard-hint" class="keyboard-hint">{{ i18n.t('integratedBrushKeyboardHint') }}</span>

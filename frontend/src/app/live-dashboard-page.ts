@@ -108,9 +108,38 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const rowCount = this.stream.timeWindowSeconds() * ROWS_PER_SECOND;
     return this.displayRows().filter((row) => row.receiverId === this.stream.selectedReceiver()).slice(-rowCount);
   });
+  protected readonly frequencyTicks = computed(() =>
+    createFrequencyTicks(this.frequencyFromGHz(), this.frequencyToGHz()));
+  protected readonly maximumVisibleCount = computed(() => {
+    let maximumCount = 0;
+    for (const row of this.visibleRows()) {
+      const { startBin, endBin } = this.frequencyBinsForRow(row);
+      for (let frequencyBin = startBin; frequencyBin < endBin; frequencyBin++) {
+        maximumCount = Math.max(maximumCount, this.sumAmplitudeBins(
+          row,
+          frequencyBin,
+          this.minimumAmplitudeBin(row),
+        ));
+      }
+    }
+    return maximumCount;
+  });
+  protected readonly densityLegendValues = computed(() => {
+    const maximum = this.maximumVisibleCount();
+    if (maximum === 0) return ['0', '–', '–', '0'];
+    const logMaximum = Math.log1p(maximum);
+    return [
+      '0',
+      String(Math.max(1, Math.round(Math.expm1(logMaximum * 0.25)))),
+      String(Math.max(1, Math.round(Math.expm1(logMaximum * 0.6)))),
+      String(maximum),
+    ];
+  });
+  protected readonly densityLegendPositions = [0, 25, 60, 100] as const;
   private clockTimer?: number;
   protected readonly pointerStartX = signal<number | null>(null);
   private readonly filteredCountsCache = new WeakMap<WaterfallRow, { startAmplitudeBin: number; counts: Uint32Array }>();
+  private additiveSelection = false;
   private readonly drawEffect = effect(() => {
     this.displayRows();
     this.frequencyFromGHz();
@@ -321,14 +350,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const visibleCount = Math.max(1, this.stream.timeWindowSeconds() * ROWS_PER_SECOND);
     const displayedRows = this.visibleRows().slice(-visibleCount).reverse();
     const rowHeight = height / visibleCount;
-    const minAmplitudeBin = Math.max(0, Math.ceil((this.amplitudeThresholdDbm() * 10 - (displayedRows[0]?.minPowerTenthDbm ?? -800)) / AMPLITUDE_BIN_WIDTH_TENTH_DBM));
-    let maximumCount = 0;
-    for (const row of displayedRows) {
-      const { startBin, endBin } = this.frequencyBinsForRow(row);
-      for (let frequencyBin = startBin; frequencyBin < endBin; frequencyBin++) {
-        maximumCount = Math.max(maximumCount, this.sumAmplitudeBins(row, frequencyBin, minAmplitudeBin));
-      }
-    }
+    const maximumCount = this.maximumVisibleCount();
 
     displayedRows.forEach((row, rowIndex) => {
       const y = Math.floor(rowIndex * rowHeight);
@@ -349,6 +371,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
       const frequencySpan = (row.maxFrequencyKHz - row.minFrequencyKHz) / 1_000_000;
       const viewSpan = this.frequencyToGHz() - this.frequencyFromGHz();
       const dotSize = Math.max(1, 1.5 * pixelRatio);
+      const minAmplitudeBin = this.minimumAmplitudeBin(row);
       for (let frequencyBin = startBin; frequencyBin < endBin; frequencyBin++) {
         const count = this.sumAmplitudeBins(row, frequencyBin, minAmplitudeBin);
         if (count === 0) continue;
@@ -413,8 +436,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
 
   private filteredPulseCount(row: WaterfallRow): number {
     const { startBin: from, endBin: to } = this.frequencyBinsForRow(row);
-    const minAmplitudeBin = Math.max(0, Math.ceil((this.amplitudeThresholdDbm() * 10 - row.minPowerTenthDbm) / AMPLITUDE_BIN_WIDTH_TENTH_DBM));
-    const frequencyCounts = this.filteredFrequencyCounts(row, minAmplitudeBin);
+    const frequencyCounts = this.filteredFrequencyCounts(row, this.minimumAmplitudeBin(row));
     let count = 0;
     for (let frequencyBin = from; frequencyBin < to; frequencyBin++) count += frequencyCounts[frequencyBin];
     return count;
@@ -426,13 +448,36 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     if (frequencyGHz < rowFrom || frequencyGHz >= rowFrom + rowSpan || rowSpan <= 0) return 0;
     const frequencyBin = Math.max(0, Math.min(row.frequencyBinCount - 1,
       Math.floor((frequencyGHz - rowFrom) * row.frequencyBinCount / rowSpan)));
-    return this.sumAmplitudeBins(row, frequencyBin,
-      Math.max(0, Math.ceil((this.amplitudeThresholdDbm() * 10 - row.minPowerTenthDbm) / AMPLITUDE_BIN_WIDTH_TENTH_DBM)));
+    return this.sumAmplitudeBins(row, frequencyBin, this.minimumAmplitudeBin(row));
+  }
+
+  private minimumAmplitudeBin(row: WaterfallRow): number {
+    return Math.max(0, Math.ceil(
+      (this.amplitudeThresholdDbm() * 10 - row.minPowerTenthDbm) / AMPLITUDE_BIN_WIDTH_TENTH_DBM,
+    ));
   }
 }
 
+function createFrequencyTicks(fromGHz: number, toGHz: number): Array<{ value: number; position: number; label: string }> {
+  const span = toGHz - fromGHz;
+  if (span <= 0) return [];
+  const minimumStep = Math.max(1, Math.ceil(span / 8));
+  const step = [1, 2, 5, 10, 20, 50, 100].find((candidate) => candidate >= minimumStep)
+    ?? Math.ceil(minimumStep / 100) * 100;
+  const values = [fromGHz];
+  for (let value = Math.ceil(fromGHz / step) * step; value < toGHz; value += step) {
+    if (value > fromGHz) values.push(value);
+  }
+  values.push(toGHz);
+  return values.map((value) => ({
+    value,
+    position: (value - fromGHz) / span * 100,
+    label: Number.isInteger(value) ? String(value) : value.toFixed(1),
+  }));
+}
+
 function densityColor(intensity: number): string {
-  if (intensity < 0.25) return blendColor([11, 24, 39], [21, 91, 125], intensity / 0.25);
+  if (intensity < 0.25) return blendColor([11, 21, 34], [21, 91, 125], intensity / 0.25);
   if (intensity < 0.6) return blendColor([21, 91, 125], [39, 183, 190], (intensity - 0.25) / 0.35);
   return blendColor([39, 183, 190], [248, 194, 89], (intensity - 0.6) / 0.4);
 }
