@@ -28,9 +28,9 @@
         <output>{{ amplitudeThresholdDbm() }} {{ i18n.t('thresholdDbm') }}</output>
       </span>
     </label>
-    @if (selectedFrequencyBand(); as band) {
+    @if (selectedFrequencyBands().length > 0) {
       <button class="clear-filter" type="button" [attr.aria-label]="i18n.t('integratedClearFrequencyFilter')" (click)="clearFrequencySelection()">
-        {{ i18n.t('integratedFrequencyFilterLabel', { from: band.fromGHz.toFixed(1), to: band.toGHz.toFixed(1) }) }} <span aria-hidden="true">×</span>
+        {{ frequencyFilterLabel() }} <span aria-hidden="true">×</span>
       </button>
     }
     <div class="toolbar-actions">
@@ -56,8 +56,8 @@
       [displayFrequencyFromGHz]="frequencyFromGHz()"
       [displayFrequencyToGHz]="frequencyToGHz()"
       [displayAmplitudeThresholdDbm]="amplitudeThresholdDbm()"
-      [selectedFrequencyBand]="selectedFrequencyBand()"
-      (frequencyBandSelected)="setFrequencySelection($event)" />
+      [selectedFrequencyBands]="selectedFrequencyBands()"
+      (frequencyBandsSelected)="setFrequencySelection($event)" />
     <app-aoa-display
       [integrated]="true"
       [receiverId]="receiverId()"

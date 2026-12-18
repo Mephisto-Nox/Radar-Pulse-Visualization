@@ -32,8 +32,8 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   readonly displayFrequencyFromGHz = input<number | null>(null);
   readonly displayFrequencyToGHz = input<number | null>(null);
   readonly displayAmplitudeThresholdDbm = input<number | null>(null);
-  readonly selectedFrequencyBand = input<WaterfallFrequencyBand | null>(null);
-  readonly frequencyBandSelected = output<WaterfallFrequencyBand | null>();
+  readonly selectedFrequencyBands = input<WaterfallFrequencyBand[]>([]);
+  readonly frequencyBandsSelected = output<WaterfallFrequencyBand[]>();
   protected readonly localFrequencyFromGHz = signal(MIN_FREQUENCY_GHZ);
   protected readonly localFrequencyToGHz = signal(MAX_FREQUENCY_GHZ);
   protected readonly localAmplitudeThresholdDbm = signal(-65);
@@ -55,21 +55,18 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const end = this.dragEndX();
     return start === null || end === null ? 0 : Math.abs(start - end) * 100;
   });
-  protected readonly selectedBandLeft = computed(() => {
-    const band = this.selectedFrequencyBand();
+  protected readonly selectedBandPositions = computed(() => {
     const from = this.frequencyFromGHz();
     const to = this.frequencyToGHz();
-    if (!band || to <= from) return 0;
-    return Math.max(0, Math.min(100, (Math.max(from, band.fromGHz) - from) / (to - from) * 100));
-  });
-  protected readonly selectedBandWidth = computed(() => {
-    const band = this.selectedFrequencyBand();
-    const from = this.frequencyFromGHz();
-    const to = this.frequencyToGHz();
-    if (!band || to <= from) return 0;
-    const visibleFrom = Math.max(from, band.fromGHz);
-    const visibleTo = Math.min(to, band.toGHz);
-    return visibleTo <= visibleFrom ? 0 : (visibleTo - visibleFrom) / (to - from) * 100;
+    if (to <= from) return [];
+    return this.selectedFrequencyBands().flatMap((band) => {
+      const visibleFrom = Math.max(from, band.fromGHz);
+      const visibleTo = Math.min(to, band.toGHz);
+      return visibleTo <= visibleFrom ? [] : [{
+        left: (visibleFrom - from) / (to - from) * 100,
+        width: (visibleTo - visibleFrom) / (to - from) * 100,
+      }];
+    });
   });
   protected readonly pausedRows = signal<WaterfallRow[] | null>(null);
   protected readonly displayRows = computed(() => this.pausedRows() ?? this.stream.rows());
@@ -207,6 +204,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const startX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
     this.pointerStartX.set(startX);
     this.dragEndX.set(startX);
+    this.additiveSelection = event.ctrlKey || event.metaKey;
     (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId);
   }
 
@@ -218,44 +216,56 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     const low = Math.min(startX, endX);
     const high = Math.max(startX, endX);
     this.pointerStartX.set(null);
-    if (high - low < 0.02) {
+    if (high <= low) {
       this.dragEndX.set(null);
+      this.additiveSelection = false;
       return;
     }
     const widthGHz = this.frequencyToGHz() - this.frequencyFromGHz();
-    const from = Math.max(MIN_FREQUENCY_GHZ, Math.floor((this.frequencyFromGHz() + low * widthGHz) * 10) / 10);
-    const to = Math.min(MAX_FREQUENCY_GHZ, Math.ceil((this.frequencyFromGHz() + high * widthGHz) * 10) / 10);
-    const selectedBand = { fromGHz: from, toGHz: Math.max(from + MIN_ZOOM_WIDTH_GHZ, to) };
-    if (this.integrated()) {
+    const fromGHz = Math.max(MIN_FREQUENCY_GHZ, this.frequencyFromGHz() + low * widthGHz);
+    const toGHz = Math.min(MAX_FREQUENCY_GHZ, this.frequencyFromGHz() + high * widthGHz);
+    if (toGHz <= fromGHz) {
       this.dragEndX.set(null);
-      this.frequencyBandSelected.emit(selectedBand);
+      this.additiveSelection = false;
       return;
     }
-    this.localFrequencyFromGHz.set(from);
-    this.localFrequencyToGHz.set(selectedBand.toGHz);
-    this.selectedRange.set(`${from.toFixed(1)}–${selectedBand.toGHz.toFixed(1)} GHz`);
+    const selectedBand = { fromGHz, toGHz };
+    if (this.integrated()) {
+      this.dragEndX.set(null);
+      const bands = this.additiveSelection
+        ? mergeFrequencyBands([...this.selectedFrequencyBands(), selectedBand])
+        : [selectedBand];
+      this.additiveSelection = false;
+      this.frequencyBandsSelected.emit(bands);
+      return;
+    }
+    this.additiveSelection = false;
+    this.localFrequencyFromGHz.set(fromGHz);
+    this.localFrequencyToGHz.set(toGHz);
+    this.selectedRange.set(`${fromGHz.toFixed(3)}–${toGHz.toFixed(3)} GHz`);
     this.dragEndX.set(null);
-    this.stream.configureFrequencyRange(from, selectedBand.toGHz);
-    this.detailFilters.setFrequencyRange(from * 1_000, selectedBand.toGHz * 1_000);
+    this.stream.configureFrequencyRange(fromGHz, toGHz);
+    this.detailFilters.setFrequencyRange(fromGHz * 1_000, toGHz * 1_000);
   }
 
   protected onCanvasKeydown(event: KeyboardEvent): void {
     if (!this.integrated()) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.frequencyBandSelected.emit(null);
+      this.frequencyBandsSelected.emit([]);
       return;
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const direction = event.key === 'ArrowRight' ? 1 : -1;
-    const selected = this.selectedFrequencyBand();
+    const selectedBands = this.selectedFrequencyBands();
+    const selected = selectedBands.at(-1) ?? null;
     const step = MIN_ZOOM_WIDTH_GHZ;
     if (!selected) {
       const centeredFrom = this.frequencyFromGHz() + (this.frequencyToGHz() - this.frequencyFromGHz() - step) / 2;
       const fromGHz = Math.max(MIN_FREQUENCY_GHZ,
         Math.min(Math.round(centeredFrom * 10) / 10, MAX_FREQUENCY_GHZ - step));
-      this.frequencyBandSelected.emit({ fromGHz, toGHz: fromGHz + step });
+      this.frequencyBandsSelected.emit([{ fromGHz, toGHz: fromGHz + step }]);
       return;
     }
     const fromTenths = Math.round(selected.fromGHz * 10);
@@ -267,14 +277,16 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
         : Math.min(MAX_FREQUENCY_GHZ * 10, fromTenths + widthTenths);
       const fromGHz = nextFromTenths / 10;
       const toGHz = nextToTenths / 10;
-      if (toGHz - fromGHz >= step) this.frequencyBandSelected.emit({ fromGHz, toGHz });
+      if (toGHz - fromGHz >= step) {
+        this.frequencyBandsSelected.emit(mergeFrequencyBands([...selectedBands.slice(0, -1), { fromGHz, toGHz }]));
+      }
       return;
     }
     const nextFromTenths = Math.max(0, Math.min(fromTenths + direction, MAX_FREQUENCY_GHZ * 10 - widthTenths));
-    this.frequencyBandSelected.emit({
+    this.frequencyBandsSelected.emit(mergeFrequencyBands([...selectedBands.slice(0, -1), {
       fromGHz: nextFromTenths / 10,
       toGHz: (nextFromTenths + widthTenths) / 10,
-    });
+    }]));
   }
 
   protected useFullFrequencyRange(): void {
@@ -283,7 +295,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     this.selectedRange.set(null);
     this.dragEndX.set(null);
     if (this.integrated()) {
-      this.frequencyBandSelected.emit(null);
+      this.frequencyBandsSelected.emit([]);
       return;
     }
     this.stream.configureFrequencyRange(MIN_FREQUENCY_GHZ, MAX_FREQUENCY_GHZ);
@@ -428,4 +440,18 @@ function densityColor(intensity: number): string {
 function blendColor(from: number[], to: number[], ratio: number): string {
   const channels = from.map((value, index) => Math.round(value + (to[index] - value) * Math.max(0, Math.min(1, ratio))));
   return `rgb(${channels[0]} ${channels[1]} ${channels[2]})`;
+}
+
+function mergeFrequencyBands(bands: WaterfallFrequencyBand[]): WaterfallFrequencyBand[] {
+  const sorted = [...bands].sort((left, right) => left.fromGHz - right.fromGHz);
+  const merged: WaterfallFrequencyBand[] = [];
+  for (const band of sorted) {
+    const previous = merged.at(-1);
+    if (previous && band.fromGHz <= previous.toGHz) {
+      previous.toGHz = Math.max(previous.toGHz, band.toGHz);
+    } else {
+      merged.push({ ...band });
+    }
+  }
+  return merged;
 }

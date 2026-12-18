@@ -35,6 +35,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
     this.receiverId();
     this.filters.frequencyFromMHz();
     this.filters.frequencyToMHz();
+    this.filters.frequencyRangesMHz();
     this.filters.angleFromDegrees();
     this.filters.angleToDegrees();
     this.filters.pulseWidthFromUs();
@@ -83,6 +84,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
       toleranceMHz: 0,
       filterFrequencyFromMHz: this.filters.frequencyFromMHz(),
       filterFrequencyToMHz: this.filters.frequencyToMHz(),
+      filterFrequencyRangesMHz: this.filters.frequencyRangesMHz(),
       angleFromDegrees: this.filters.angleFromDegrees(),
       angleToDegrees: this.filters.angleToDegrees(),
       pulseWidthFromUs: this.filters.pulseWidthFromUs(),

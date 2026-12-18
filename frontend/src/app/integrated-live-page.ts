@@ -34,15 +34,27 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
   protected readonly settingsDrawer = viewChild<ElementRef<HTMLElement>>('settingsDrawer');
   protected readonly settingsButton = viewChild<ElementRef<HTMLButtonElement>>('settingsButton');
   protected readonly settingsCloseButton = viewChild<ElementRef<HTMLButtonElement>>('settingsCloseButton');
-  protected readonly selectedFrequencyBand = computed<WaterfallFrequencyBand | null>(() => {
-    const from = this.filters.frequencyFromMHz() / 1_000;
-    const to = this.filters.frequencyToMHz() / 1_000;
-    return from <= MIN_FREQUENCY_GHZ && to >= MAX_FREQUENCY_GHZ ? null : { fromGHz: from, toGHz: to };
+  protected readonly selectedFrequencyBands = computed<WaterfallFrequencyBand[]>(() => {
+    const ranges = this.filters.frequencyRangesMHz();
+    return ranges.length === 1 && ranges[0].fromMHz <= 0 && ranges[0].toMHz >= 60_000
+      ? []
+      : ranges.map((range) => ({ fromGHz: range.fromMHz / 1_000, toGHz: range.toMHz / 1_000 }));
+  });
+  protected readonly frequencyFilterLabel = computed(() => {
+    const bands = this.selectedFrequencyBands();
+    if (bands.length === 1) {
+      return this.i18n.t('integratedFrequencyFilterLabel', {
+        from: bands[0].fromGHz.toFixed(3),
+        to: bands[0].toGHz.toFixed(3),
+      });
+    }
+    const ranges = bands.map((band) => `${band.fromGHz.toFixed(3)}–${band.toGHz.toFixed(3)} GHz`).join(', ');
+    return bands.length > 1 ? this.i18n.t('integratedFrequencyFiltersLabel', { ranges }) : '';
   });
   protected readonly aoaFrequencyRange = computed(() => {
-    const selection = this.selectedFrequencyBand();
-    const fromGHz = Math.max(this.frequencyFromGHz(), selection?.fromGHz ?? MIN_FREQUENCY_GHZ);
-    const toGHz = Math.min(this.frequencyToGHz(), selection?.toGHz ?? MAX_FREQUENCY_GHZ);
+    const selection = this.selectedFrequencyBands();
+    const fromGHz = Math.max(this.frequencyFromGHz(), selection[0]?.fromGHz ?? MIN_FREQUENCY_GHZ);
+    const toGHz = Math.min(this.frequencyToGHz(), selection.at(-1)?.toGHz ?? MAX_FREQUENCY_GHZ);
     return toGHz > fromGHz
       ? { fromGHz, toGHz, available: true }
       : { fromGHz: this.frequencyFromGHz(), toGHz: this.frequencyToGHz(), available: false };
@@ -102,15 +114,18 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
     this.filters.setPowerRange(threshold, 3_276.7);
   }
 
-  protected setFrequencySelection(band: WaterfallFrequencyBand | null): void {
-    if (!band) {
+  protected setFrequencySelection(bands: WaterfallFrequencyBand[]): void {
+    if (bands.length === 0) {
       this.filters.setFrequencyRange(0, 60_000);
       return;
     }
-    if (!Number.isFinite(band.fromGHz) || !Number.isFinite(band.toGHz)
+    if (bands.some((band) => !Number.isFinite(band.fromGHz) || !Number.isFinite(band.toGHz)
       || band.fromGHz < MIN_FREQUENCY_GHZ || band.toGHz > MAX_FREQUENCY_GHZ
-      || band.toGHz <= band.fromGHz) return;
-    this.filters.setFrequencyRange(band.fromGHz * 1_000, band.toGHz * 1_000);
+      || band.toGHz <= band.fromGHz)) return;
+    this.filters.setFrequencyRanges(bands.map((band) => ({
+      fromMHz: band.fromGHz * 1_000,
+      toMHz: band.toGHz * 1_000,
+    })));
   }
 
   protected setSector(sector: AoaSector | null): void {
@@ -119,7 +134,7 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
   }
 
   protected clearFrequencySelection(): void {
-    this.setFrequencySelection(null);
+    this.setFrequencySelection([]);
   }
 
   protected openSettings(): void {

@@ -45,20 +45,60 @@ describe('IntegratedLivePage', () => {
     canvas.dispatchEvent(new MouseEvent('pointerup', { clientX: 70, clientY: 40, button: 0, bubbles: true }));
     fixture.detectChanges();
 
-    expect(filters.frequencyFromMHz()).toBe(9_200);
-    expect(filters.frequencyToMHz()).toBe(9_900);
+    expect(filters.frequencyFromMHz()).toBeCloseTo(9_240);
+    expect(filters.frequencyToMHz()).toBeCloseTo(9_840);
+    expect(filters.frequencyRangesMHz()).toHaveLength(1);
     expect(waterfall.configureFrequencyRange).toHaveBeenCalledTimes(2);
-    expect(aoa.configuration().frequencyFromGHz).toBe(9.2);
-    expect(aoa.configuration().frequencyToGHz).toBe(9.9);
+    expect(aoa.configuration().frequencyFromGHz).toBeCloseTo(9.24);
+    expect(aoa.configuration().frequencyToGHz).toBeCloseTo(9.84);
     expect(element.querySelector<HTMLInputElement>('#integrated-frequency-from')?.value).toBe('9');
 
     from.value = '10';
     from.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(filters.frequencyFromMHz()).toBe(9_200);
-    expect(filters.frequencyToMHz()).toBe(9_900);
+    expect(filters.frequencyFromMHz()).toBeCloseTo(9_240);
+    expect(filters.frequencyToMHz()).toBeCloseTo(9_840);
     expect(aoa.configuration().frequencyFromGHz).toBe(10);
     expect(element.querySelector('.aoa-notice')?.textContent).toContain('außerhalb');
+    fixture.destroy();
+  });
+
+  it('accepts pixel-width selections and adds or replaces exact frequency areas', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture } = await setup();
+    const filters = TestBed.inject(PulseDetailFiltersService);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#integrated-frequency-from')!;
+    from.value = '9';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const canvas = element.querySelector<HTMLCanvasElement>('.waterfall-canvas')!;
+    mockPlotBounds(canvas, 100, 100);
+    dragFrequency(canvas, 20, 21);
+    fixture.detectChanges();
+
+    expect(filters.frequencyRangesMHz()).toHaveLength(1);
+    expect(filters.frequencyFromMHz()).toBeCloseTo(9_240);
+    expect(filters.frequencyToMHz()).toBeCloseTo(9_252);
+
+    dragFrequency(canvas, 30, 40, true);
+    fixture.detectChanges();
+    expect(filters.frequencyRangesMHz()).toHaveLength(2);
+    expect(element.querySelectorAll('.selected-frequency-band')).toHaveLength(2);
+
+    dragFrequency(canvas, 20, 30, true);
+    fixture.detectChanges();
+    expect(filters.frequencyRangesMHz()).toHaveLength(1);
+    expect(filters.frequencyFromMHz()).toBeCloseTo(9_240);
+    expect(filters.frequencyToMHz()).toBeCloseTo(9_480);
+
+    dragFrequency(canvas, 22, 24);
+    fixture.detectChanges();
+    expect(filters.frequencyRangesMHz()).toHaveLength(1);
+    expect(filters.frequencyFromMHz()).toBeCloseTo(9_264);
+    expect(filters.frequencyToMHz()).toBeCloseTo(9_288);
     fixture.destroy();
   });
 
@@ -208,4 +248,21 @@ function mockPlotBounds(canvas: HTMLCanvasElement, width: number, height: number
     toJSON: () => ({}),
   } as DOMRect);
   Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn(), configurable: true });
+}
+
+function dragFrequency(canvas: HTMLCanvasElement, startX: number, endX: number, additive = false): void {
+  canvas.dispatchEvent(new MouseEvent('pointerdown', {
+    clientX: startX,
+    clientY: 40,
+    button: 0,
+    ctrlKey: additive,
+    bubbles: true,
+  }));
+  canvas.dispatchEvent(new MouseEvent('pointerup', {
+    clientX: endX,
+    clientY: 40,
+    button: 0,
+    ctrlKey: additive,
+    bubbles: true,
+  }));
 }

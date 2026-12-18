@@ -75,8 +75,10 @@
       </div>
       <div class="plot-wrap">
         <canvas #waterfallCanvas class="waterfall-canvas" (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)" (keydown)="onCanvasKeydown($event)" [attr.aria-label]="i18n.t('dashboardTitle') + ', ' + i18n.t('frequency') + ' über Zeit'" [attr.aria-describedby]="integrated() ? 'waterfall-keyboard-hint' : null" [attr.tabindex]="integrated() ? 0 : null" role="img"></canvas>
-        @if (integrated() && selectedBandWidth() > 0) {
-          <span class="selected-frequency-band" [style.left.%]="selectedBandLeft()" [style.width.%]="selectedBandWidth()" aria-hidden="true"></span>
+        @if (integrated()) {
+          @for (band of selectedBandPositions(); track $index) {
+            <span class="selected-frequency-band" [style.left.%]="band.left" [style.width.%]="band.width" aria-hidden="true"></span>
+          }
         }
         @if (pointerStartX() !== null && selectionWidth() > 0) {
           <span class="zoom-selection" [style.left.%]="selectionLeft()" [style.width.%]="selectionWidth()" aria-hidden="true"></span>
