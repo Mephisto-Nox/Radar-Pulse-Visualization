@@ -205,6 +205,7 @@ describe('IntegratedLivePage', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
+    expect(element.querySelector('.live-toolbar .clear-filter')).toBeNull();
     const canvas = element.querySelector<HTMLCanvasElement>('.polar-canvas')!;
     mockPlotBounds(canvas, 200, 200);
     canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 82, clientY: 2, button: 0, bubbles: true }));
@@ -217,6 +218,20 @@ describe('IntegratedLivePage', () => {
       startDegrees: filters.angleFromDegrees(),
       endDegrees: filters.angleToDegrees(),
     });
+    const clearSectorChip = element.querySelector<HTMLButtonElement>('.live-toolbar .clear-filter')!;
+    expect(clearSectorChip.textContent).toContain(
+      `Sektor ${filters.angleFromDegrees().toFixed(1)}°–${filters.angleToDegrees().toFixed(1)}°`,
+    );
+    expect(clearSectorChip.textContent).not.toContain('aufheben');
+    expect(clearSectorChip.getAttribute('aria-label')).toBe('Sektor aufheben');
+    expect(element.querySelector('.aoa-controls')).toBeNull();
+
+    clearSectorChip.click();
+    fixture.detectChanges();
+    expect(filters.angleFromDegrees()).toBe(0);
+    expect(filters.angleToDegrees()).toBe(360);
+    expect(waterfall.configureAoaSector).toHaveBeenLastCalledWith(null);
+    expect(element.querySelector('.live-toolbar .clear-filter')).toBeNull();
     fixture.destroy();
   });
 

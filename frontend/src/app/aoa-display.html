@@ -21,7 +21,7 @@
     }
   </header>
 
-  @if (!integrated() || selectedSector()) {
+  @if (!integrated()) {
     <div class="aoa-controls" [attr.aria-label]="i18n.t('aoaControls')">
       @if (!integrated()) {
         <label class="receiver-picker">

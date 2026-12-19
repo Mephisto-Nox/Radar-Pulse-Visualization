@@ -33,6 +33,11 @@
         {{ frequencyFilterLabel() }} <span aria-hidden="true">×</span>
       </button>
     }
+    @if (selectedSector()) {
+      <button class="clear-filter" type="button" [attr.aria-label]="i18n.t('clearSector')" (click)="clearSectorSelection()">
+        {{ sectorFilterLabel() }} <span aria-hidden="true">×</span>
+      </button>
+    }
     <div class="toolbar-actions">
       <button class="live-pause-button" [class.paused]="isPaused()" type="button"
         [attr.aria-pressed]="isPaused()" (click)="togglePause()">

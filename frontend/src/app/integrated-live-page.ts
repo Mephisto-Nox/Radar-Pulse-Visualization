@@ -65,6 +65,15 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
     const toDegrees = this.filters.angleToDegrees();
     return fromDegrees === 0 && toDegrees === 360 ? null : { startDegrees: fromDegrees, endDegrees: toDegrees };
   });
+  protected readonly sectorFilterLabel = computed(() => {
+    const sector = this.selectedSector();
+    return sector
+      ? this.i18n.t('integratedSectorFilterLabel', {
+        from: sector.startDegrees.toFixed(1),
+        to: sector.endDegrees.toFixed(1),
+      })
+      : '';
+  });
   protected readonly statusText = computed(() => {
     switch (this.stream.status()) {
       case 'connected': return this.i18n.t('connected');
@@ -140,6 +149,10 @@ export class IntegratedLivePage implements OnInit, OnDestroy {
 
   protected clearFrequencySelection(): void {
     this.setFrequencySelection([]);
+  }
+
+  protected clearSectorSelection(): void {
+    this.setSector(null);
   }
 
   protected openSettings(): void {
