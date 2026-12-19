@@ -63,7 +63,14 @@
 <main class="waterfall-page">
   <section class="waterfall-panel" aria-labelledby="waterfall-heading">
     <header class="panel-heading">
-      <div class="panel-title"><span class="panel-mark waterfall-mark" aria-hidden="true">▥</span><div><h2 id="waterfall-heading">{{ i18n.t('dashboardTitle') }}</h2><p>{{ stream.selectedReceiver() }}</p></div></div>
+      <div class="panel-title"><span class="panel-mark waterfall-mark stream-status-icon"
+        [class.status-active]="integrated() && stream.status() === 'connected'"
+        [class.status-inactive]="integrated() && stream.status() !== 'connected' && stream.status() !== 'error'"
+        [class.status-warning]="integrated() && stream.status() === 'error'"
+        [attr.role]="integrated() ? 'status' : null"
+        [attr.aria-label]="integrated() ? i18n.t('dashboardTitle') + ': ' + statusText() : null"
+        [attr.title]="integrated() ? statusText() : null"
+        [attr.aria-hidden]="integrated() ? null : 'true'">▥</span><div><h2 id="waterfall-heading">{{ i18n.t('dashboardTitle') }}</h2><p>{{ stream.selectedReceiver() }}</p></div></div>
       <div class="panel-metrics">
         <span class="metric"><small>{{ i18n.t('reduction') }}</small><strong>{{ reductionPercent() | number:'1.0-0' }}%</strong></span>
         <span class="metric" [class.latency-warning]="isStale()"><small>{{ i18n.t('latency') }}</small><strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong></span>
@@ -108,12 +115,9 @@
       <div class="density-legend">
         <span>{{ i18n.t('densityLegend') }}</span>
         <div class="density-scale">
+          <small aria-hidden="true">{{ densityLegendValues()[0] }}</small>
           <div class="legend-gradient" aria-hidden="true"></div>
-          <div class="legend-values" aria-hidden="true">
-            @for (value of densityLegendValues(); track $index) {
-              <small [style.left.%]="densityLegendPositions[$index]" [class.edge-start]="$index === 0" [class.edge-end]="$index === 3">{{ value }}</small>
-            }
-          </div>
+          <small aria-hidden="true">{{ densityLegendValues()[1] }}</small>
         </div>
       </div>
       <output class="cursor-readout" aria-live="polite">{{ cursorReadout() || (i18n.t('frequency') + ': ' + frequencyFromGHz().toFixed(1) + '–' + frequencyToGHz().toFixed(1) + ' GHz') }}</output>

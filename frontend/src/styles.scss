@@ -26,6 +26,9 @@ button, input { font: inherit; }
 :root[data-theme='dark'] .screen-status { border-color: #3b4855; color: #b6c3cf; background: #202a35; }
 :root[data-theme='dark'] .screen-status.active { border-color: #31574f; color: #9bddcd; background: #1d342f; }
 :root[data-theme='dark'] .screen-status.warning { border-color: #685334; color: #f0ca82; background: #342d21; }
+:root[data-theme='dark'] .stream-status-icon.status-active { color: #8bd1bb; background: #1a302c; }
+:root[data-theme='dark'] .stream-status-icon.status-inactive { color: #a0adba; background: #29333d; }
+:root[data-theme='dark'] .stream-status-icon.status-warning { color: #f0ca82; background: #342d21; }
 
 :root[data-theme='dark'] .control-panel,
 :root[data-theme='dark'] .waterfall-panel,
@@ -90,12 +93,13 @@ button, input { font: inherit; }
 .frequency-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .frequency-axis span.edge-start { transform: none; }
 .frequency-axis span.edge-end { transform: translateX(-100%); }
-.density-scale { display: grid; width: 150px; flex: 0 0 150px; gap: 3px; }
-.legend-gradient { width: 100%; height: 9px; border: 1px solid #dce4e8; border-radius: 3px; background: linear-gradient(90deg, #0b1522 0%, #155b7d 25%, #27b7be 60%, #f8c259 100%); }
-.legend-values { position: relative; height: 10px; }
-.legend-values small { position: absolute; transform: translateX(-50%); color: #8995a2; font-size: 9px; font-variant-numeric: tabular-nums; }
-.legend-values small.edge-start { transform: none; }
-.legend-values small.edge-end { transform: translateX(-100%); }
+.density-scale { display: flex; align-items: center; flex: 0 0 auto; gap: 5px; }
+.density-scale small { color: #8995a2; font-size: 9px; font-variant-numeric: tabular-nums; }
+.legend-gradient { width: 150px; height: 9px; flex: 0 0 150px; border: 1px solid #dce4e8; border-radius: 3px; background: linear-gradient(90deg, #0b1522 0%, #155b7d 25%, #27b7be 60%, #f8c259 100%); }
+.stream-status-icon { transition: color .18s ease, background-color .18s ease; }
+:root .stream-status-icon.status-active { color: #16877f; background: #e4f3ef; }
+:root .stream-status-icon.status-inactive { color: #8593a1; background: #edf1f4; }
+:root .stream-status-icon.status-warning { color: #a97020; background: #fff2db; }
 
 .integrated-shell app-integrated-live-page { display: block; height: 100%; min-height: 0; }
 .integrated-shell app-integrated-live-page .integrated-live { display: flex; height: 100%; min-height: 0; flex-direction: column; gap: 8px; }

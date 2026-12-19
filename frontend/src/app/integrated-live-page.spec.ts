@@ -32,7 +32,37 @@ describe('IntegratedLivePage', () => {
     fixture.destroy();
   });
 
-  it('labels whole-GHz axis ticks and shows the logarithmic density mapping', async () => {
+  it('shows each integrated stream state through its existing panel icon', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, waterfall, aoa, detail } = await setup();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const waterfallIcon = element.querySelector<HTMLElement>('.waterfall-mark')!;
+    const aoaIcon = element.querySelector<HTMLElement>('.aoa-mark')!;
+    const detailIcons = Array.from(element.querySelectorAll<HTMLElement>('.detail-icon'));
+    expect(waterfallIcon.classList.contains('status-active')).toBe(true);
+    expect(aoaIcon.classList.contains('status-active')).toBe(true);
+    expect(detailIcons.every((icon) => icon.classList.contains('status-active'))).toBe(true);
+    expect(waterfallIcon.getAttribute('aria-label')).toBe('Wasserfall: Datenstrom aktiv');
+    expect(aoaIcon.getAttribute('aria-label')).toBe('Einfallswinkel (AOA): Datenstrom aktiv');
+    expect(detailIcons[0].getAttribute('aria-label')).toContain('Datenstrom aktiv');
+    expect(element.querySelector('.aoa-panel .aoa-status')).toBeNull();
+    expect(element.querySelector('.detail-footer')?.textContent).not.toContain('Datenstrom aktiv');
+
+    waterfall.status.set('disconnected');
+    aoa.status.set('error');
+    detail.status.set('connecting');
+    fixture.detectChanges();
+    expect(waterfallIcon.classList.contains('status-inactive')).toBe(true);
+    expect(aoaIcon.classList.contains('status-warning')).toBe(true);
+    expect(aoaIcon.getAttribute('aria-label')).toContain('Datenstrom gestört');
+    expect(detailIcons.every((icon) => icon.classList.contains('status-inactive'))).toBe(true);
+    expect(detailIcons[0].getAttribute('aria-label')).toContain('Verbinde');
+    fixture.destroy();
+  });
+
+  it('labels whole-GHz axis ticks and shows the logarithmic density mapping endpoints', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const { fixture, waterfall } = await setup();
     fixture.detectChanges();
@@ -60,8 +90,11 @@ describe('IntegratedLivePage', () => {
     }]);
     fixture.detectChanges();
 
-    expect(Array.from(element.querySelectorAll('.legend-values small'), (tick) => tick.textContent?.trim()))
-      .toEqual(['0', '2', '15', '100']);
+    const densityScale = element.querySelector('.density-scale');
+    expect(Array.from(densityScale?.querySelectorAll('small') ?? [], (tick) => tick.textContent?.trim()))
+      .toEqual(['0', '100']);
+    expect(Array.from(densityScale?.children ?? [], (child) => child.className || child.tagName.toLowerCase()))
+      .toEqual(['small', 'legend-gradient', 'small']);
     expect(element.querySelector('.density-legend')?.textContent).toContain('logarithmische Farbskala');
     fixture.destroy();
   });

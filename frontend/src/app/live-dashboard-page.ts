@@ -143,16 +143,8 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   });
   protected readonly densityLegendValues = computed(() => {
     const maximum = this.maximumVisibleCount();
-    if (maximum === 0) return ['0', '–', '–', '0'];
-    const logMaximum = Math.log1p(maximum);
-    return [
-      '0',
-      String(Math.max(1, Math.round(Math.expm1(logMaximum * 0.25)))),
-      String(Math.max(1, Math.round(Math.expm1(logMaximum * 0.6)))),
-      String(maximum),
-    ];
+    return ['0', String(maximum)];
   });
-  protected readonly densityLegendPositions = [0, 25, 60, 100] as const;
   private clockTimer?: number;
   protected readonly pointerStartX = signal<number | null>(null);
   private readonly filteredCountsCache = new WeakMap<WaterfallRow, { startAmplitudeBin: number; counts: Uint32Array }>();

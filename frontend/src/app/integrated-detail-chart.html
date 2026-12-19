@@ -1,7 +1,13 @@
 <article class="detail-card">
   <header class="detail-heading">
     <div class="detail-title">
-      <span class="detail-icon" [style.color]="chartSpec().color" [style.background-color]="chartSpec().color + '22'" aria-hidden="true">{{ chartSpec().icon }}</span>
+      <span class="detail-icon stream-status-icon"
+        [class.status-active]="status() === 'connected'"
+        [class.status-inactive]="status() !== 'connected' && status() !== 'error'"
+        [class.status-warning]="status() === 'error'"
+        [attr.aria-label]="i18n.t(chartSpec().titleKey) + ': ' + i18n.t(statusKey())"
+        [attr.title]="i18n.t(statusKey())"
+        role="status">{{ chartSpec().icon }}</span>
       <h3>{{ i18n.t(chartSpec().titleKey) }}</h3>
     </div>
   </header>
@@ -14,6 +20,5 @@
   <footer class="detail-footer">
     <span>{{ i18n.t('integratedDataWindow') }}</span>
     <span>{{ i18n.t(chartSpec().titleKey) }}</span>
-    <span>{{ i18n.t(statusKey()) }}</span>
   </footer>
 </article>

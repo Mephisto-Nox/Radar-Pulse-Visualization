@@ -18,11 +18,6 @@
 .amplitude-input input { min-width: 75px; flex: 1 1 auto; margin: 0; accent-color: #16877f; }
 .amplitude-input output { min-width: 49px; color: #34465b; font-size: 10px; font-weight: 700; text-align: right; white-space: nowrap; }
 .toolbar-actions { display: flex; align-items: center; gap: 7px; margin-left: auto; }
-.live-indicator { display: inline-flex; min-height: 29px; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid #dce4e9; border-radius: 5px; color: #718092; font-size: 9px; font-weight: 650; white-space: nowrap; }
-.live-indicator.connected { border-color: #cfe9e1; color: #287966; background: #f2faf7; }
-.live-indicator.warning { border-color: #f0dfbf; color: #936c2e; background: #fffaf0; }
-.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #a7b2be; }
-.live-indicator.connected .live-dot { background: #35aa88; box-shadow: 0 0 0 3px #def3eb; }
 .settings-button, .live-pause-button, .clear-filter { display: inline-flex; min-height: 31px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; border: 1px solid #dce4e9; border-radius: 5px; color: #4a5b6d; background: #fff; font-size: 10px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .settings-button:hover, .clear-filter:hover { border-color: #b7cfca; background: #f5faf9; }
 .live-pause-button:hover { border-color: #b7cfca; background: #f5faf9; }
@@ -54,9 +49,6 @@
 :host-context(:root[data-theme='dark']) .frequency-inputs input,
 :host-context(:root[data-theme='dark']) .drawer-field select { border-color: #3a4857; color: #d9e3ec; background: #121b25; color-scheme: dark; }
 :host-context(:root[data-theme='dark']) .amplitude-input output { color: #d9e3ec; }
-:host-context(:root[data-theme='dark']) .live-indicator { border-color: #3a4857; color: #b2bfcb; background: #19232e; }
-:host-context(:root[data-theme='dark']) .live-indicator.connected { border-color: #31574e; color: #8bd1bb; background: #1a302c; }
-:host-context(:root[data-theme='dark']) .live-indicator.warning { border-color: #685334; color: #f0ca82; background: #342d21; }
 :host-context(:root[data-theme='dark']) .settings-button,
 :host-context(:root[data-theme='dark']) .live-pause-button,
 :host-context(:root[data-theme='dark']) .home-button,

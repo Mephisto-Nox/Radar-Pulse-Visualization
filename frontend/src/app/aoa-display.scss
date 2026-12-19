@@ -2,6 +2,9 @@
 :host.integrated { height: 100%; }
 .aoa-panel { min-width: 0; overflow: hidden; border: 1px solid #dfe6ec; border-radius: 8px; background: #fff; }
 :host.integrated .aoa-panel { display: flex; height: 100%; flex-direction: column; }
+:host.integrated .panel-heading { min-height: 40px; gap: 10px; padding: 4px 10px; }
+:host.integrated .panel-mark { width: 24px; height: 24px; font-size: 16px; }
+:host.integrated .panel-title p { display: none; }
 .panel-heading { display: flex; min-height: 61px; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 15px; border-bottom: 1px solid #e8edf1; }
 .panel-title { display: flex; align-items: center; gap: 10px; }
 .panel-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 6px; color: #657db0; background: #eef1f9; font-size: 18px; }

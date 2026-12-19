@@ -38,9 +38,6 @@
         [attr.aria-pressed]="isPaused()" (click)="togglePause()">
         <span aria-hidden="true">{{ isPaused() ? '▶' : 'Ⅱ' }}</span>{{ i18n.t(isPaused() ? 'resume' : 'pause') }}
       </button>
-      <span class="live-indicator" [class.connected]="stream.status() === 'connected'" [class.warning]="stream.status() === 'error'" role="status">
-        <span class="live-dot" aria-hidden="true"></span>{{ statusText() }}
-      </span>
       <button #settingsButton class="settings-button" type="button" [attr.aria-expanded]="settingsOpen()" aria-haspopup="dialog" (click)="openSettings()">
         <span aria-hidden="true">⚙</span>{{ i18n.t('settings') }}
       </button>
