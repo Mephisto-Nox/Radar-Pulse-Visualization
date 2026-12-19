@@ -137,6 +137,28 @@ describe('IntegratedLivePage', () => {
     fixture.destroy();
   });
 
+  it('uses the selected waterfall time window for PRI axis memory', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture } = await setup();
+    fixture.detectChanges();
+    const priChart = fixture.debugElement.queryAll(By.directive(IntegratedDetailChart))
+      .map((debugElement) => debugElement.componentInstance as IntegratedDetailChart)
+      .find((chart) => chart.type() === 'pri')!;
+    expect(priChart.memoryWindowMs()).toBe(10_000);
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.settings-button')!.click();
+    fixture.detectChanges();
+    const timeWindow = element.querySelector<HTMLSelectElement>('.settings-drawer .drawer-field select')!;
+    timeWindow.value = '5';
+    timeWindow.dispatchEvent(new Event('change'));
+    element.querySelector<HTMLButtonElement>('.settings-drawer .apply')!.click();
+    fixture.detectChanges();
+
+    expect(priChart.memoryWindowMs()).toBe(5_000);
+    fixture.destroy();
+  });
+
   it('accepts pixel-width selections and adds or replaces exact frequency areas', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const { fixture } = await setup();

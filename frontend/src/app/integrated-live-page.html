@@ -79,7 +79,7 @@
       (sectorChanged)="setSector($event)" />
   </section>
 
-  <app-integrated-detail-workspace [receiverId]="receiverId()" [isPaused]="isPaused()" />
+  <app-integrated-detail-workspace [receiverId]="receiverId()" [isPaused]="isPaused()" [waterfallWindowSeconds]="timeWindowSeconds()" />
 </main>
 
 @if (settingsOpen()) {

@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntegratedDetailChart } from './integrated-detail-chart';
 import { LanguageService } from './language.service';
@@ -62,6 +62,72 @@ describe('IntegratedDetailChart', () => {
     expect(nextPositions[1]).toBeCloseTo(firstPositions[1] - 62.4);
     fixture.destroy();
   });
+
+  it('keeps PRI axis peaks for the configured memory window and then eases back', async () => {
+    const animationFrames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      animationFrames.push(callback);
+      return animationFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const fillText = vi.fn();
+    const context = {
+      setTransform: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      fillText,
+      arc: vi.fn(),
+      fill: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    await TestBed.configureTestingModule({
+      imports: [IntegratedDetailChart],
+      providers: [{ provide: LanguageService, useValue: { t: (key: string) => key } }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(IntegratedDetailChart);
+    fixture.componentRef.setInput('type', 'pri');
+    fixture.componentRef.setInput('memoryWindowMs', 1_000);
+    fixture.componentRef.setInput('pulses', pulsesAt([0n, 10_000n, 21_000n, 30_000n]));
+    fixture.componentRef.setInput('currentToaNs', 30_000n);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100,
+      toJSON: () => ({}),
+    } as DOMRect);
+    flushAnimationFrames(animationFrames);
+    const initialMax = readAxisMax(fillText);
+
+    const spikePulses = pulsesAt([
+      0n, 10_000n, 21_000n, 121_000n, 131_000n, 141_000n,
+      499_970_000n, 499_980_000n, 499_990_000n, 500_000_000n,
+    ]);
+    setChartData(fixture, animationFrames, spikePulses, 500_000_000n);
+    const rememberedMax = readAxisMax(fillText);
+    expect(rememberedMax).toBeGreaterThan(initialMax * 5);
+
+    setChartData(fixture, animationFrames, pulsesAt([
+      1_249_970_000n, 1_249_980_000n, 1_249_990_000n, 1_250_000_000n,
+    ]), 1_250_000_000n);
+    const firstDecayMax = readAxisMax(fillText);
+    expect(firstDecayMax).toBeLessThan(rememberedMax);
+    expect(firstDecayMax).toBeGreaterThan(initialMax);
+
+    setChartData(fixture, animationFrames, pulsesAt([
+      1_499_970_000n, 1_499_980_000n, 1_499_990_000n, 1_500_000_000n,
+    ]), 1_500_000_000n);
+    const nextDecayMax = readAxisMax(fillText);
+    expect(nextDecayMax).toBeLessThan(firstDecayMax);
+    expect(nextDecayMax).toBeGreaterThan(initialMax);
+    fixture.destroy();
+  });
 });
 
 function pulse(toaNs: bigint): DetailPulse {
@@ -78,4 +144,25 @@ function pulse(toaNs: bigint): DetailPulse {
 
 function flushAnimationFrames(frames: FrameRequestCallback[]): void {
   while (frames.length > 0) frames.shift()!(0);
+}
+
+function pulsesAt(times: bigint[]): DetailPulse[] {
+  return times.map((toaNs) => pulse(toaNs));
+}
+
+function setChartData(
+  fixture: ComponentFixture<IntegratedDetailChart>,
+  animationFrames: FrameRequestCallback[],
+  pulses: DetailPulse[],
+  currentToaNs: bigint,
+): void {
+  fixture.componentRef.setInput('pulses', pulses);
+  fixture.componentRef.setInput('currentToaNs', currentToaNs);
+  fixture.detectChanges();
+  flushAnimationFrames(animationFrames);
+}
+
+function readAxisMax(fillText: ReturnType<typeof vi.fn>): number {
+  const labels = fillText.mock.calls.slice(-4).map(([label]) => Number(label));
+  return labels[0];
 }

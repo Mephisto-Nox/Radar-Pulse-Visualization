@@ -19,6 +19,19 @@ export type IntegratedDetailChartType = typeof INTEGRATED_DETAIL_CHARTS[number][
 
 export const INTEGRATED_DETAIL_WINDOW_MS = 250;
 
+interface PriAxisRange {
+  min: number;
+  max: number;
+  baselineMin: number;
+  baselineMax: number;
+  lastToaNs: bigint;
+}
+
+interface PriPoint {
+  toaNs: bigint;
+  value: number;
+}
+
 @Component({
   selector: 'app-integrated-detail-chart',
   templateUrl: './integrated-detail-chart.html',
@@ -31,6 +44,7 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
   readonly pulses = input<DetailPulse[]>([]);
   readonly currentToaNs = input<bigint | null>(null);
   readonly status = input<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
+  readonly memoryWindowMs = input(10_000);
   private readonly chart = computed(() => INTEGRATED_DETAIL_CHARTS.find((item) => item.type === this.type()) ?? INTEGRATED_DETAIL_CHARTS[0]);
   protected readonly statusKey = computed<TranslationKey>(() => {
     switch (this.status()) {
@@ -41,10 +55,16 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
     }
   });
   private frameId?: number;
+  private priAxisRange?: PriAxisRange;
+  private readonly rememberedPriMinima: PriPoint[] = [];
+  private readonly rememberedPriMaxima: PriPoint[] = [];
+  private lastProcessedPriToaNs: bigint | null = null;
+  private priMemoryWindowNs: bigint | null = null;
   private readonly drawEffect = effect(() => {
     this.pulses();
     this.currentToaNs();
     this.type();
+    this.memoryWindowMs();
     this.scheduleDraw();
   });
 
@@ -104,29 +124,17 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
     const visiblePoints = timeStartNs === null || timeEndNs === null
       ? []
       : points.filter((point) => point.toaNs >= timeStartNs && point.toaNs <= timeEndNs);
+    const memoryWindowNs = BigInt(Math.max(1, Math.round(this.memoryWindowMs()))) * 1_000_000n;
+    const memoryStartNs = timeEndNs === null ? null : timeEndNs - memoryWindowNs;
     const left = 36;
     const right = 8;
     const top = 8;
     const bottom = 20;
     const plotWidth = Math.max(1, chartWidth - left - right);
     const plotHeight = Math.max(1, chartHeight - top - bottom);
-    let min = this.chart().type === 'power' ? -80 : this.chart().type === 'angle' ? 0 : Number.POSITIVE_INFINITY;
-    let max = this.chart().type === 'power' ? -20 : this.chart().type === 'angle' ? 360 : Number.NEGATIVE_INFINITY;
-    for (const point of visiblePoints) {
-      min = Math.min(min, point.value);
-      max = Math.max(max, point.value);
-    }
-    if (!Number.isFinite(min) || !Number.isFinite(max)) {
-      min = 0;
-      max = 1;
-    } else if (min === max) {
-      min -= 1;
-      max += 1;
-    } else if (this.chart().type !== 'power' && this.chart().type !== 'angle') {
-      const padding = (max - min) * .08;
-      min -= padding;
-      max += padding;
-    }
+    const { min, max } = this.chart().type === 'pri'
+      ? this.updatePriAxisRange(points, memoryStartNs, timeEndNs, memoryWindowNs)
+      : this.dataAxisRange(visiblePoints);
 
     context.font = '9px Segoe UI, sans-serif';
     context.textAlign = 'right';
@@ -157,6 +165,108 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
     }
     context.globalAlpha = 1;
   }
+
+  private dataAxisRange(points: { value: number }[]): { min: number; max: number } {
+    let min = this.chart().type === 'power' ? -80 : this.chart().type === 'angle' ? 0 : Number.POSITIVE_INFINITY;
+    let max = this.chart().type === 'power' ? -20 : this.chart().type === 'angle' ? 360 : Number.NEGATIVE_INFINITY;
+    for (const point of points) {
+      min = Math.min(min, point.value);
+      max = Math.max(max, point.value);
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
+    if (min === max) return { min: min - 1, max: max + 1 };
+    if (this.chart().type !== 'power' && this.chart().type !== 'angle') {
+      const padding = (max - min) * .08;
+      min -= padding;
+      max += padding;
+    }
+    return { min, max };
+  }
+
+  private updatePriAxisRange(
+    points: PriPoint[],
+    memoryStartNs: bigint | null,
+    timeEndNs: bigint | null,
+    memoryWindowNs: bigint,
+  ): { min: number; max: number } {
+    if (this.priMemoryWindowNs !== memoryWindowNs) {
+      this.priAxisRange = undefined;
+      this.rememberedPriMinima.length = 0;
+      this.rememberedPriMaxima.length = 0;
+      this.lastProcessedPriToaNs = null;
+      this.priMemoryWindowNs = memoryWindowNs;
+    }
+    if (timeEndNs !== null && this.priAxisRange && timeEndNs < this.priAxisRange.lastToaNs) {
+      this.priAxisRange = undefined;
+      this.rememberedPriMinima.length = 0;
+      this.rememberedPriMaxima.length = 0;
+      this.lastProcessedPriToaNs = null;
+    }
+    this.rememberPriPoints(points, memoryStartNs);
+    const dataMin = this.rememberedPriMinima[0]?.value ?? null;
+    const dataMax = this.rememberedPriMaxima[0]?.value ?? null;
+    if (!this.priAxisRange && dataMin !== null && dataMax !== null) {
+      const initial = paddedPriRange(dataMin, dataMax);
+      this.priAxisRange = {
+        ...initial,
+        baselineMin: dataMin,
+        baselineMax: dataMax,
+        lastToaNs: timeEndNs ?? 0n,
+      };
+    }
+    if (!this.priAxisRange) return { min: 0, max: 1 };
+
+    const range = this.priAxisRange;
+    const target = paddedPriRange(
+      Math.min(range.baselineMin, dataMin ?? range.baselineMin),
+      Math.max(range.baselineMax, dataMax ?? range.baselineMax),
+    );
+    const hasNewExtent = target.min < range.min || target.max > range.max;
+    if (hasNewExtent) {
+      range.min = Math.min(range.min, target.min);
+      range.max = Math.max(range.max, target.max);
+    } else if (timeEndNs !== null && timeEndNs > range.lastToaNs) {
+      const elapsedNs = Number(timeEndNs - range.lastToaNs);
+      const decay = 1 - Math.exp(-elapsedNs / Number(memoryWindowNs * 4n));
+      range.min += (target.min - range.min) * decay;
+      range.max += (target.max - range.max) * decay;
+    }
+    if (timeEndNs !== null && timeEndNs > range.lastToaNs) range.lastToaNs = timeEndNs;
+    return { min: range.min, max: range.max };
+  }
+
+  private rememberPriPoints(points: PriPoint[], memoryStartNs: bigint | null): void {
+    const unseenPoints = this.lastProcessedPriToaNs === null
+      ? points.filter((point) => memoryStartNs === null || point.toaNs >= memoryStartNs)
+      : points.filter((point) => point.toaNs > this.lastProcessedPriToaNs!);
+    for (const point of unseenPoints) {
+      if (memoryStartNs !== null && point.toaNs < memoryStartNs) continue;
+      while (this.rememberedPriMinima.length > 0) {
+        const last = this.rememberedPriMinima[this.rememberedPriMinima.length - 1];
+        if (!last || last.value < point.value) break;
+        this.rememberedPriMinima.pop();
+      }
+      while (this.rememberedPriMaxima.length > 0) {
+        const last = this.rememberedPriMaxima[this.rememberedPriMaxima.length - 1];
+        if (!last || last.value > point.value) break;
+        this.rememberedPriMaxima.pop();
+      }
+      this.rememberedPriMinima.push(point);
+      this.rememberedPriMaxima.push(point);
+    }
+    const latestPoint = points.at(-1);
+    if (latestPoint && (this.lastProcessedPriToaNs === null || latestPoint.toaNs > this.lastProcessedPriToaNs)) {
+      this.lastProcessedPriToaNs = latestPoint.toaNs;
+    }
+    if (memoryStartNs === null) return;
+    while (this.rememberedPriMinima[0] && this.rememberedPriMinima[0].toaNs < memoryStartNs) this.rememberedPriMinima.shift();
+    while (this.rememberedPriMaxima[0] && this.rememberedPriMaxima[0].toaNs < memoryStartNs) this.rememberedPriMaxima.shift();
+  }
+}
+
+function paddedPriRange(min: number, max: number): { min: number; max: number } {
+  const padding = min === max ? Math.max(Math.abs(min) * .08, 1) : (max - min) * .08;
+  return { min: Math.max(0, min - padding), max: max + padding };
 }
 
 function chartValue(pulse: DetailPulse, type: IntegratedDetailChartType): number {

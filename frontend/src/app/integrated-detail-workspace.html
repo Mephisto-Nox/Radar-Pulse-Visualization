@@ -20,6 +20,7 @@
           [type]="panel.type"
           [pulses]="displayPulses()"
           [currentToaNs]="chartNowNs()"
+          [memoryWindowMs]="waterfallWindowSeconds() * 1_000"
           [status]="detail.status()" />
         @if (panels().length > 1) {
           <button class="remove-button" type="button" [attr.aria-label]="removeLabel(panel.type)" (click)="removePanel(panel.id)">×</button>

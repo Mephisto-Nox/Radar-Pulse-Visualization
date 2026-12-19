@@ -26,6 +26,7 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
   protected readonly i18n = inject(LanguageService);
   readonly receiverId = input('RX-01');
   readonly isPaused = input(false);
+  readonly waterfallWindowSeconds = input(10);
   protected readonly panels = signal<DetailPanel[]>([
     { id: 1, type: 'power' },
     { id: 2, type: 'pri' },
