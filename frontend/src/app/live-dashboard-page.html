@@ -66,7 +66,7 @@
       <div class="panel-title"><span class="panel-mark waterfall-mark" aria-hidden="true">▥</span><div><h2 id="waterfall-heading">{{ i18n.t('dashboardTitle') }}</h2><p>{{ stream.selectedReceiver() }}</p></div></div>
       <div class="panel-metrics">
         <span class="metric"><small>{{ i18n.t('reduction') }}</small><strong>{{ reductionPercent() | number:'1.0-0' }}%</strong></span>
-        <span class="metric" [class.latency-warning]="(latencyMs() ?? 0) > 2_000"><small>{{ i18n.t('latency') }}</small><strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong></span>
+        <span class="metric" [class.latency-warning]="isStale()"><small>{{ i18n.t('latency') }}</small><strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong></span>
       </div>
     </header>
     <div class="waterfall-layout">
@@ -86,7 +86,7 @@
         @if (visibleRows().length === 0) {
           <div class="empty-plot" role="status">
             <strong>{{ i18n.t('noWaterfallData') }}</strong>
-            <span>{{ pipelineHint() }}</span>
+            <span>{{ dataUnavailable() ? i18n.t('waterfallDataUnavailable') : pipelineHint() }}</span>
             <small>{{ i18n.t('udpKafkaStatus', { udp: stream.udpStatus(), kafka: stream.kafkaStatus(), websocket: statusText() }) }}</small>
             <small>{{ i18n.t('pipelineCounters', {
               received: stream.pipelineMetrics().receivedDatagrams,

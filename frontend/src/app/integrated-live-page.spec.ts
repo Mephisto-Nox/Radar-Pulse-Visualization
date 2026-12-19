@@ -17,6 +17,7 @@ import { WaterfallRow, WaterfallStreamService } from './waterfall-stream.service
 describe('IntegratedLivePage', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -45,7 +46,7 @@ describe('IntegratedLivePage', () => {
     counts[15 * 600 + 100] = 100;
     waterfall.rows.set([{
       receiverId: 'RX-01',
-      startTimeMs: Date.now(),
+      startTimeMs: Date.now() - 100,
       durationMs: 100,
       inputPulseCount: 102,
       frequencyBinCount: 600,
@@ -277,6 +278,58 @@ describe('IntegratedLivePage', () => {
     expect(detail.update).toHaveBeenLastCalledWith(expect.objectContaining({ paused: false }));
     fixture.destroy();
   });
+
+  it('moves waterfall rows with time and clears them after the selected window expires', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const fillRect = vi.fn();
+    const context = new Proxy({ fillRect }, {
+      get(target, property) {
+        return property in target ? target[property as keyof typeof target] : vi.fn();
+      },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, waterfall } = await setup();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const canvas = element.querySelector<HTMLCanvasElement>('.waterfall-canvas')!;
+    mockPlotBounds(canvas, 100, 100);
+    vi.spyOn(canvas, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+
+    waterfall.rows.set([waterfallRow(Date.now() - 500)]);
+    fixture.detectChanges();
+    flushAnimationFrames(frames);
+    expect(rowPaintY(fillRect.mock.calls)).toBe(4);
+    expect(element.querySelector('.empty-plot')).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    fixture.detectChanges();
+    flushAnimationFrames(frames);
+    expect(rowPaintY(fillRect.mock.calls)).toBe(14);
+    expect(element.querySelector('.panel-metrics .metric:nth-child(2) strong')?.textContent).toContain('1,500 ms');
+
+    await vi.advanceTimersByTimeAsync(8_601);
+    fixture.detectChanges();
+    flushAnimationFrames(frames);
+    expect(element.querySelector('.empty-plot')?.textContent).toContain('Keine aktuellen Daten');
+    expect(element.querySelector('.panel-metrics .metric:nth-child(2) strong')?.textContent?.trim()).toBe('—');
+    await vi.advanceTimersByTimeAsync(1_000);
+    fixture.detectChanges();
+    expect(element.querySelector('.panel-metrics .metric:nth-child(2) strong')?.textContent?.trim()).toBe('—');
+    fillRect.mockClear();
+    await vi.advanceTimersByTimeAsync(100);
+    fixture.detectChanges();
+    flushAnimationFrames(frames);
+    expect(rowPaintY(fillRect.mock.calls)).toBeNull();
+    fixture.destroy();
+  });
 });
 
 async function setup() {
@@ -386,4 +439,34 @@ function detailPulse(toaNs: bigint): DetailPulse {
     aoaHundredthDegree: 12_000,
     emitterRef: 1,
   };
+}
+
+function waterfallRow(startTimeMs: number): WaterfallRow {
+  const counts = new Uint16Array(600 * 41);
+  counts[15 * 600 + 94] = 1;
+  return {
+    receiverId: 'RX-01',
+    startTimeMs,
+    durationMs: 100,
+    inputPulseCount: 1,
+    frequencyBinCount: 600,
+    amplitudeBinCount: 41,
+    minFrequencyKHz: 0,
+    maxFrequencyKHz: 60_000_000,
+    minPowerTenthDbm: -800,
+    maxPowerTenthDbm: -400,
+    gap: false,
+    counts,
+  };
+}
+
+function flushAnimationFrames(frames: FrameRequestCallback[]): void {
+  while (frames.length > 0) frames.shift()!(0);
+}
+
+function rowPaintY(calls: unknown[][]): number | null {
+  const paint = [...calls].reverse().find(([x, , width, height]) =>
+    Number(x) > 40 && Number(x) < 55
+      && Number(width) > 0 && Number(width) < 100 && Number(height) > 0 && Number(height) < 100);
+  return paint ? Number(paint[1]) : null;
 }

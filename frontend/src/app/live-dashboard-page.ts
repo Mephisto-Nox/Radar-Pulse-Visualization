@@ -86,17 +86,25 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     if (metrics.decodedPdws > 0 && metrics.consumedBatches === 0) return this.i18n.t('noConsumedBatchesHint');
     return this.i18n.t('noWaterfallHint');
   });
-  protected readonly latestRow = computed(() => this.displayRows().at(-1));
-  protected readonly latencyMs = computed(() => {
-    this.clockNow();
+  protected readonly latestRow = computed(() => this.displayRows()
+    .filter((row) => row.receiverId === this.stream.selectedReceiver())
+    .at(-1));
+  protected readonly latestDataAgeMs = computed(() => {
+    const now = this.clockNow();
     const latest = this.latestRow();
-    return latest ? Math.max(0, Date.now() - latest.startTimeMs) : null;
+    return latest ? Math.max(0, now - latest.startTimeMs) : null;
   });
-  protected readonly isStale = computed(() => this.latencyMs() !== null && this.latencyMs()! > 2_000);
+  protected readonly isStale = computed(() => {
+    const age = this.latestDataAgeMs();
+    return age !== null && age > 2_000;
+  });
+  protected readonly dataUnavailable = computed(() => {
+    const age = this.latestDataAgeMs();
+    return age !== null && age > this.stream.timeWindowSeconds() * 1_000;
+  });
+  protected readonly latencyMs = computed(() => this.dataUnavailable() ? null : this.latestDataAgeMs());
   protected readonly hasGap = computed(() => {
-    const rows = this.displayRows();
-    const visibleCount = this.stream.timeWindowSeconds() * ROWS_PER_SECOND;
-    return rows.slice(-visibleCount).some((row) => row.gap);
+    return this.visibleRows().some((row) => row.gap);
   });
   protected readonly reductionPercent = computed(() => {
     const rows = this.visibleRows();
@@ -107,8 +115,15 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
   });
 
   protected readonly visibleRows = computed(() => {
+    const now = this.clockNow();
+    if (this.dataUnavailable()) return [];
+    const windowStart = now - this.stream.timeWindowSeconds() * 1_000;
     const rowCount = this.stream.timeWindowSeconds() * ROWS_PER_SECOND;
-    return this.displayRows().filter((row) => row.receiverId === this.stream.selectedReceiver()).slice(-rowCount);
+    return this.displayRows()
+      .filter((row) => row.receiverId === this.stream.selectedReceiver()
+        && row.startTimeMs + row.durationMs > windowStart
+        && row.startTimeMs <= now)
+      .slice(-rowCount);
   });
   protected readonly frequencyTicks = computed(() =>
     createFrequencyTicks(this.frequencyFromGHz(), this.frequencyToGHz()));
@@ -167,7 +182,7 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     this.stream.connect();
     this.clockTimer = window.setInterval(() => {
       if (!this.isPaused()) this.clockNow.set(Date.now());
-    }, 500);
+    }, 100);
   }
 
   ngOnDestroy(): void {
@@ -361,14 +376,17 @@ export class LiveDashboardPage implements OnInit, OnDestroy {
     context.fillStyle = '#0b1522';
     context.fillRect(0, 0, width, height);
 
-    const visibleCount = Math.max(1, this.stream.timeWindowSeconds() * ROWS_PER_SECOND);
-    const displayedRows = this.visibleRows().slice(-visibleCount).reverse();
-    const rowHeight = height / visibleCount;
+    const windowMs = this.stream.timeWindowSeconds() * 1_000;
+    const now = this.clockNow();
+    const windowStart = now - windowMs;
     const maximumCount = this.maximumVisibleCount();
 
-    displayedRows.forEach((row, rowIndex) => {
-      const y = Math.floor(rowIndex * rowHeight);
-      const nextY = Math.ceil((rowIndex + 1) * rowHeight);
+    this.visibleRows().forEach((row) => {
+      const rowStart = Math.max(row.startTimeMs, windowStart);
+      const rowEnd = Math.min(row.startTimeMs + row.durationMs, now);
+      if (rowEnd <= rowStart) return;
+      const y = Math.floor((now - rowEnd) / windowMs * height);
+      const nextY = Math.ceil((now - rowStart) / windowMs * height);
       if (row.gap) {
         context.fillStyle = '#152334';
         context.fillRect(0, y, width, Math.max(1, nextY - y));
