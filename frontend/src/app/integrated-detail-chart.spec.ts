@@ -128,6 +128,50 @@ describe('IntegratedDetailChart', () => {
     expect(nextDecayMax).toBeGreaterThan(initialMax);
     fixture.destroy();
   });
+
+  it('labels pulse-width axis values in microseconds', async () => {
+    const animationFrames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      animationFrames.push(callback);
+      return animationFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const fillText = vi.fn();
+    const context = {
+      setTransform: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      fillText,
+      arc: vi.fn(),
+      fill: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    await TestBed.configureTestingModule({
+      imports: [IntegratedDetailChart],
+      providers: [{ provide: LanguageService, useValue: { t: (key: string) => key } }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(IntegratedDetailChart);
+    fixture.componentRef.setInput('type', 'width');
+    fixture.componentRef.setInput('pulses', [pulse(900_000_000n), pulse(950_000_000n)]);
+    fixture.componentRef.setInput('currentToaNs', 1_000_000_000n);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100,
+      toJSON: () => ({}),
+    } as DOMRect);
+    flushAnimationFrames(animationFrames);
+
+    expect(fillText.mock.calls.some(([label]) => String(label).includes('µs'))).toBe(true);
+    fixture.destroy();
+  });
 });
 
 function pulse(toaNs: bigint): DetailPulse {

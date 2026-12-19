@@ -10,6 +10,15 @@
         role="status">{{ chartSpec().icon }}</span>
       <h3>{{ i18n.t(chartSpec().titleKey) }}</h3>
     </div>
+    @if (availableTypes().length > 1) {
+      <label class="detail-type-picker">
+        <select [value]="type()" [attr.aria-label]="i18n.t('integratedSelectDetail', { view: i18n.t(chartSpec().titleKey) })" (change)="selectType($any($event.target).value)">
+          @for (chartType of availableTypes(); track chartType) {
+            <option [value]="chartType">{{ i18n.t(chartTitleKey(chartType)) }}</option>
+          }
+        </select>
+      </label>
+    }
   </header>
   <div class="detail-chart">
     <canvas #chartCanvas role="img" [attr.aria-label]="i18n.t(chartSpec().ariaKey)"></canvas>

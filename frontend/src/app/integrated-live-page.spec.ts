@@ -290,6 +290,19 @@ describe('IntegratedLivePage', () => {
     expect(element.querySelector('.add-button')).toBeNull();
     expect(detail.connect).toHaveBeenCalledTimes(1);
 
+    const typeSelects = Array.from(element.querySelectorAll<HTMLSelectElement>('.detail-type-picker select'));
+    expect(typeSelects).toHaveLength(4);
+    const firstTypeSelect = typeSelects[0]!;
+    expect(Array.from(firstTypeSelect.options, (option) => option.value)).toContain('width');
+    firstTypeSelect.value = 'width';
+    firstTypeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(firstTypeSelect.value).toBe('width');
+    expect(firstTypeSelect.getAttribute('aria-label')).toBe('Darstellung auswählen: Pulsdauer über TOA');
+    expect(element.querySelector('.detail-card h3')?.textContent?.trim()).toBe('Pulsdauer über TOA');
+    expect(Array.from(typeSelects[1]!.options, (option) => option.value)).not.toContain('width');
+    expect(element.querySelectorAll('.detail-card').length).toBe(4);
+
     element.querySelector<HTMLButtonElement>('.remove-button')!.click();
     fixture.detectChanges();
     expect(element.querySelectorAll('.detail-card').length).toBe(3);

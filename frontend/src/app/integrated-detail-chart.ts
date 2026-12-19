@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, input, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, input, output, viewChild } from '@angular/core';
 import { DetailPulse } from './pulse-detail-stream.service';
 import { LanguageService, TranslationKey } from './language.service';
 
@@ -7,6 +7,7 @@ export const INTEGRATED_DETAIL_CHARTS = [
   { type: 'pri', titleKey: 'integratedPri', ariaKey: 'integratedPriChart', icon: 'Δ', color: '#9b8bea' },
   { type: 'frequency', titleKey: 'integratedFrequencyOverToa', ariaKey: 'integratedFrequencyChart', icon: '∿', color: '#58bce0' },
   { type: 'angle', titleKey: 'integratedAngleOverToa', ariaKey: 'integratedAngleChart', icon: '◎', color: '#6ccbb5' },
+  { type: 'width', titleKey: 'integratedPulseWidthOverToa', ariaKey: 'integratedPulseWidthChart', icon: '↕', color: '#f08c70' },
 ] as const satisfies readonly {
   type: string;
   titleKey: TranslationKey;
@@ -41,6 +42,8 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
   protected readonly i18n: LanguageService;
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
   readonly type = input<IntegratedDetailChartType>('power');
+  readonly availableTypes = input<IntegratedDetailChartType[]>([]);
+  readonly typeChanged = output<IntegratedDetailChartType>();
   readonly pulses = input<DetailPulse[]>([]);
   readonly currentToaNs = input<bigint | null>(null);
   readonly status = input<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
@@ -82,6 +85,15 @@ export class IntegratedDetailChart implements AfterViewInit, OnDestroy {
 
   protected chartSpec() {
     return this.chart();
+  }
+
+  protected chartTitleKey(type: IntegratedDetailChartType): TranslationKey {
+    return INTEGRATED_DETAIL_CHARTS.find((chart) => chart.type === type)?.titleKey ?? 'integratedPowerOverToa';
+  }
+
+  protected selectType(value: string): void {
+    const type = this.availableTypes().find((availableType) => availableType === value);
+    if (type) this.typeChanged.emit(type);
   }
 
   private scheduleDraw(): void {
@@ -280,5 +292,6 @@ function formatChartValue(value: number, type: IntegratedDetailChartType): strin
   if (type === 'power') return `${value.toFixed(0)} dBm`;
   if (type === 'angle') return `${value.toFixed(0)}°`;
   if (type === 'frequency') return `${value.toFixed(0)}`;
+  if (type === 'width') return `${value.toFixed(1)} µs`;
   return value.toFixed(1);
 }

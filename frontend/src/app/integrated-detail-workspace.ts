@@ -88,6 +88,20 @@ export class IntegratedDetailWorkspace implements OnInit, OnDestroy {
     this.panels.update((panels) => [...panels, { id: this.nextPanelId++, type: next.type }]);
   }
 
+  protected availableTypesFor(panelId: number): IntegratedDetailChartType[] {
+    const selectedElsewhere = new Set(this.panels()
+      .filter((panel) => panel.id !== panelId)
+      .map((panel) => panel.type));
+    return INTEGRATED_DETAIL_CHARTS
+      .filter((chart) => !selectedElsewhere.has(chart.type))
+      .map((chart) => chart.type);
+  }
+
+  protected setPanelType(panelId: number, type: IntegratedDetailChartType): void {
+    if (!this.availableTypesFor(panelId).includes(type)) return;
+    this.panels.update((panels) => panels.map((panel) => panel.id === panelId ? { ...panel, type } : panel));
+  }
+
   protected removePanel(id: number): void {
     if (this.panels().length <= 1) return;
     this.panels.update((panels) => panels.filter((panel) => panel.id !== id));

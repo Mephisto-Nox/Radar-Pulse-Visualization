@@ -18,10 +18,12 @@
       <div class="detail-card-wrap">
         <app-integrated-detail-chart
           [type]="panel.type"
+          [availableTypes]="availableTypesFor(panel.id)"
           [pulses]="displayPulses()"
           [currentToaNs]="chartNowNs()"
           [memoryWindowMs]="waterfallWindowSeconds() * 1_000"
-          [status]="detail.status()" />
+          [status]="detail.status()"
+          (typeChanged)="setPanelType(panel.id, $event)" />
         @if (panels().length > 1) {
           <button class="remove-button" type="button" [attr.aria-label]="removeLabel(panel.type)" (click)="removePanel(panel.id)">×</button>
         }

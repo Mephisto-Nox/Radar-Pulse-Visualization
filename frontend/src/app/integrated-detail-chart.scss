@@ -1,9 +1,12 @@
 :host { display: block; min-width: 0; min-height: 0; }
 .detail-card { display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid #e0e7ec; border-radius: 8px; background: #fff; }
-.detail-heading { display: flex; min-height: 34px; align-items: center; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid #edf1f4; }
+.detail-heading { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 42px 4px 8px; border-bottom: 1px solid #edf1f4; }
 .detail-title { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .detail-title h3 { overflow: hidden; margin: 0; color: #2e4054; font-size: 11px; font-weight: 720; text-overflow: ellipsis; white-space: nowrap; }
 .detail-icon { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 4px; font-size: 13px; }
+.detail-type-picker { min-width: 0; flex: 0 1 auto; }
+.detail-type-picker select { width: min(145px, 100%); height: 25px; padding: 0 4px; border: 1px solid #dce4e9; border-radius: 4px; color: #4a5b6d; background: #fff; font: inherit; font-size: 9px; }
+.detail-type-picker select:focus-visible { outline: 2px solid #16877f; outline-offset: 2px; }
 .detail-chart { position: relative; min-height: 105px; flex: 1 1 auto; background: #0b1522; }
 .detail-chart canvas { display: block; width: 100%; height: 100%; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; color: #a9b8c7; background: rgba(11, 21, 34, .82); font-size: 11px; text-align: center; pointer-events: none; }
@@ -12,4 +15,5 @@
 :host-context(:root[data-theme='dark']) .detail-heading,
 :host-context(:root[data-theme='dark']) .detail-footer { border-color: #2a3744; }
 :host-context(:root[data-theme='dark']) .detail-title h3 { color: #e0e8ef; }
+:host-context(:root[data-theme='dark']) .detail-type-picker select { border-color: #3a4857; color: #d9e3ec; background: #121b25; color-scheme: dark; }
 :host-context(:root[data-theme='dark']) .detail-footer { color: #9aa8b6; }
