@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AoaDisplay } from './aoa-display';
 import { AoaStreamService } from './aoa-stream.service';
-import { AoaSector } from './aoa-types';
+import { AoaSector, AoaTile } from './aoa-types';
 import { IntegratedDetailChart } from './integrated-detail-chart';
 import { IntegratedDetailWorkspace } from './integrated-detail-workspace';
 import { IntegratedLivePage } from './integrated-live-page';
@@ -59,6 +59,22 @@ describe('IntegratedLivePage', () => {
     expect(aoaIcon.getAttribute('aria-label')).toContain('Datenstrom gestört');
     expect(detailIcons.every((icon) => icon.classList.contains('status-inactive'))).toBe(true);
     expect(detailIcons[0].getAttribute('aria-label')).toContain('Verbinde');
+    fixture.destroy();
+  });
+
+  it('shows integrated AoA latency as a metric without the delayed-data notice', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, aoa } = await setup();
+    aoa.tiles.set([aoaTile(Date.now() - 3_000)]);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const latencyMetric = element.querySelector('.aoa-panel-metrics');
+    expect(latencyMetric?.textContent).toContain('Latenz');
+    expect(latencyMetric?.textContent).toContain('3,000 ms');
+    expect(element.querySelector('.aoa-notice')).toBeNull();
     fixture.destroy();
   });
 
@@ -441,7 +457,7 @@ async function setup() {
   });
   const aoa = {
     status: signal<'connecting' | 'connected' | 'disconnected' | 'error'>('connected'),
-    tiles: signal([]),
+    tiles: signal<AoaTile[]>([]),
     receivers: signal(['RX-01', 'RX-02']),
     defaultReceiverId: signal('RX-01'),
     configuration: aoaConfiguration,
@@ -508,6 +524,26 @@ function detailPulse(toaNs: bigint): DetailPulse {
     powerTenthDbm: -500,
     aoaHundredthDegree: 12_000,
     emitterRef: 1,
+  };
+}
+
+function aoaTile(startTimeMs: number): AoaTile {
+  return {
+    receiverId: 'RX-01',
+    startTimeMs,
+    durationMs: 100,
+    inputPulseCount: 1,
+    pulseCount: 1,
+    angleBinCount: 360,
+    radialBinCount: 1,
+    radiusMode: 'amplitude',
+    radialMinValue: -80,
+    radialMaxValue: -30,
+    minFrequencyKHz: 9_000_000,
+    maxFrequencyKHz: 10_000_000,
+    gap: false,
+    counts: new Uint16Array(360),
+    samples: [],
   };
 }
 

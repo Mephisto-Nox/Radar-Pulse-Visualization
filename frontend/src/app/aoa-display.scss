@@ -10,6 +10,11 @@
 .panel-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 6px; color: #657db0; background: #eef1f9; font-size: 18px; }
 h2 { margin: 0; color: #28374a; font-size: 13px; font-weight: 700; }
 .panel-title p { margin: 3px 0 0; color: #8996a4; font-size: 10px; }
+.aoa-panel-metrics { display: flex; gap: 18px; }
+.aoa-metric { display: flex; flex-direction: column; gap: 3px; text-align: right; }
+.aoa-metric small { color: #8895a4; font-size: 10px; }
+.aoa-metric strong { color: #33475b; font-size: 12px; font-variant-numeric: tabular-nums; }
+.aoa-metric.latency-warning strong { color: #b34e42; }
 .aoa-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid #e4e9ef; border-radius: 4px; color: #778698; background: #f8fafb; font-size: 10px; }
 .aoa-status.active { border-color: #cae7df; color: #247766; background: #f2faf7; }
 .aoa-status.warning { border-color: #f0dfbf; color: #936c2e; background: #fffaf0; }

@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AoaRadiusMode, AoaSample, AoaSector, AoaTile } from './aoa-types';
 import { AoaStreamService } from './aoa-stream.service';
@@ -9,6 +10,7 @@ const RECEIVER_COLORS = ['#70c6f0', '#f5c66b', '#bd9af4', '#81d5ae', '#ef94a8', 
 
 @Component({
   selector: 'app-aoa-display',
+  imports: [DecimalPipe],
   styleUrl: './aoa-display.scss',
   templateUrl: './aoa-display.html',
   host: { '[class.integrated]': 'integrated()' },

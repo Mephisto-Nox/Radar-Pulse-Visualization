@@ -14,6 +14,14 @@
         <p>{{ i18n.t('aoaSubtitle') }}</p>
       </div>
     </div>
+    @if (integrated()) {
+      <div class="aoa-panel-metrics">
+        <span class="aoa-metric" [class.latency-warning]="isStale()">
+          <small>{{ i18n.t('latency') }}</small>
+          <strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong>
+        </span>
+      </div>
+    }
     @if (!integrated()) {
       <div class="aoa-status" [class.active]="stream.status() === 'connected'" [class.warning]="isStale() || stream.status() === 'error'">
         <span class="status-light" aria-hidden="true"></span>{{ isPaused() ? i18n.t('paused') : statusText() }}
@@ -56,7 +64,7 @@
     </div>
   }
 
-  @if (isStale()) {
+  @if (!integrated() && isStale()) {
     <div class="aoa-notice" role="status">{{ i18n.t('staleWarning') }}</div>
   }
   @if (!frequencyRangeAvailable()) {
