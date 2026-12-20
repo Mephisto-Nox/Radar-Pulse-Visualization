@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Integrierte Radaransicht</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #233348;
+      background: #f3f6f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #233348;
+      --muted: #78889a;
+      --line: #e2e8ed;
+      --teal: #16877f;
+      --teal-pale: #e9f5f2;
+      --surface: #fff;
+      --plot: #0b1522;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      color: #d7e1eb;
+      background: #111923;
+      --ink: #d7e1eb;
+      --muted: #9aa8b6;
+      --line: #2c3947;
+      --teal: #69cbbb;
+      --teal-pale: #1b3839;
+      --surface: #19232e;
+      --plot: #0b1522;
+    }
+    :root[data-theme="dark"] .topbar { border-color: #2c3947; background: rgba(22, 32, 43, .96); }
+    :root[data-theme="dark"] h2,
+    :root[data-theme="dark"] .section-heading h2 { color: #e0e8ef; }
+    :root[data-theme="dark"] .section-heading p,
+    :root[data-theme="dark"] .updated,
+    :root[data-theme="dark"] .panel-subtitle,
+    :root[data-theme="dark"] .panel-meta,
+    :root[data-theme="dark"] .count-label { color: #9aa8b6; }
+    :root[data-theme="dark"] .panel { border-color: #2b3947; box-shadow: 0 2px 8px rgba(0, 0, 0, .13); }
+    :root[data-theme="dark"] .panel-heading,
+    :root[data-theme="dark"] .aoa-legend,
+    :root[data-theme="dark"] .detail-footer { border-color: #2a3744; }
+    :root[data-theme="dark"] .panel-icon { color: #73d1c2; background: #1b3839; }
+    :root[data-theme="dark"] .panel-icon.aoa { color: #a7b5e0; background: #293149; }
+    :root[data-theme="dark"] .control label,
+    :root[data-theme="dark"] .control-label,
+    :root[data-theme="dark"] .amplitude-value { color: #b2bfcb; }
+    :root[data-theme="dark"] .control select,
+    :root[data-theme="dark"] .control input[type="number"],
+    :root[data-theme="dark"] .drawer-field select { border-color: #3a4857; color: #d9e3ec; background: #121b25; }
+    :root[data-theme="dark"] .settings-button,
+    :root[data-theme="dark"] .theme-button,
+    :root[data-theme="dark"] .icon-button { border-color: #3a4857; color: #c1ccd6; background: #19232e; }
+    :root[data-theme="dark"] .settings-button:hover,
+    :root[data-theme="dark"] .theme-button:hover { border-color: #52736f; background: #213238; }
+    :root[data-theme="dark"] .add-button { border-color: #3d655f; color: #8dd9cb; background: #1a302f; }
+    :root[data-theme="dark"] .add-button:hover:not(:disabled) { background: #23413d; }
+    :root[data-theme="dark"] .remove-button { color: #a8b5c1; }
+    :root[data-theme="dark"] .remove-button:hover { border-color: #664340; color: #f0a69b; background: #382624; }
+    :root[data-theme="dark"] .detail-footer,
+    :root[data-theme="dark"] .aoa-legend { color: #9aa8b6; }
+    :root[data-theme="dark"] .settings-drawer { border-color: #344250; background: #19232e; }
+    :root[data-theme="dark"] .drawer-heading,
+    :root[data-theme="dark"] .drawer-footer { border-color: #344250; }
+    :root[data-theme="dark"] .drawer-heading h2 { color: #e0e8ef; }
+    :root[data-theme="dark"] .drawer-heading p,
+    :root[data-theme="dark"] .drawer-field label,
+    :root[data-theme="dark"] .drawer-field legend,
+    :root[data-theme="dark"] .toggle-row { color: #b3bfca; }
+    :root[data-theme="dark"] .drawer-close,
+    :root[data-theme="dark"] .drawer-footer button { border-color: #3a4857; color: #c1ccd6; background: #19232e; }
+    :root[data-theme="dark"] .drawer-footer .apply { border-color: #16877f; color: #fff; background: #16877f; }
+    :root[data-theme="dark"] .live-indicator { border-color: #31574e; color: #8bd1bb; background: #1a302c; }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; }
+    button, input, select { font: inherit; }
+    [hidden] { display: none !important; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #188c84;
+      outline-offset: 2px;
+    }
+
+    .app-shell { min-height: 100vh; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      display: flex;
+      min-height: 64px;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 20px;
+      padding: 10px clamp(16px, 3vw, 42px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .96);
+      backdrop-filter: blur(12px);
+    }
+    .toolbar { display: flex; min-width: 0; align-items: center; justify-content: flex-start; gap: 12px; }
+    .control {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+    }
+    .control label, .control-label {
+      color: #78889a;
+      font-size: 9px;
+      font-weight: 720;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .control select, .control input[type="number"] {
+      height: 31px;
+      min-width: 110px;
+      padding: 0 8px;
+      border: 1px solid #dce4e9;
+      border-radius: 5px;
+      color: #34465b;
+      background: #fff;
+      font-size: 11px;
+    }
+    .frequency-control { display: flex; align-items: center; gap: 5px; }
+    .frequency-control label { display: flex; align-items: center; gap: 4px; }
+    .frequency-control input { width: 76px; min-width: 0 !important; }
+    .frequency-dash { color: #91a0ad; }
+    .amplitude-control { width: clamp(240px, 23vw, 320px); }
+    .amplitude-value { color: #34465b; font-size: 10px; font-weight: 700; text-align: right; }
+    input[type="range"] { width: auto; min-width: 90px; height: 18px; flex: 1 1 90px; margin: 0; accent-color: var(--teal); }
+    .toolbar-actions { display: flex; align-items: center; gap: 7px; }
+    .icon-button, .settings-button, .theme-button {
+      display: inline-flex;
+      min-height: 33px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 10px;
+      border: 1px solid #dce4e9;
+      border-radius: 5px;
+      color: #4a5b6d;
+      background: #fff;
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .settings-button:hover, .icon-button:hover, .theme-button:hover { border-color: #b7cfca; background: #f5faf9; }
+    .theme-button { width: 33px; padding: 0; font-size: 16px; }
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 1px solid #cfe9e1;
+      border-radius: 5px;
+      color: #287966;
+      background: #f2faf7;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #35aa88; box-shadow: 0 0 0 3px #def3eb; }
+
+    .workspace { max-width: 1760px; margin: 0 auto; padding: 22px clamp(16px, 3vw, 42px) 36px; }
+    .updated { color: #82909d; font-size: 10px; white-space: nowrap; }
+
+    .visual-row {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      align-items: stretch;
+      gap: 12px;
+      height: clamp(250px, 34vh, 390px);
+      min-height: 250px;
+    }
+    .panel {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid #e0e7ec;
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: 0 2px 6px rgba(27, 47, 67, .025);
+    }
+    .visual-panel { display: flex; flex-direction: column; }
+    .panel-heading {
+      display: flex;
+      min-height: 48px;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-bottom: 1px solid #edf1f4;
+    }
+    .panel-title-wrap { display: flex; min-width: 0; align-items: center; gap: 9px; }
+    .panel-icon {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 6px;
+      color: #16877f;
+      background: var(--teal-pale);
+      font-size: 16px;
+    }
+    .panel-icon.aoa { color: #657cb0; background: #eef1f9; }
+    h2 { margin: 0; color: #2e4054; font-size: 11px; font-weight: 720; }
+    .panel-subtitle { margin: 3px 0 0; color: #8997a4; font-size: 9px; }
+    .panel-meta { color: #78889a; font-size: 9px; white-space: nowrap; }
+    .visual-content { position: relative; display: flex; min-height: 0; flex: 1 1 auto; background: var(--plot); }
+    .waterfall-content { padding: 8px 10px 8px 37px; }
+    .waterfall-canvas, .detail-canvas { display: block; width: 100%; height: 100%; }
+    .time-labels {
+      position: absolute;
+      inset: 9px auto 10px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #8da1b1;
+      font-size: 8px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .plot-label {
+      position: absolute;
+      top: 8px;
+      right: 9px;
+      padding: 3px 5px;
+      border: 1px solid rgba(95, 209, 185, .35);
+      border-radius: 3px;
+      color: #86decb;
+      background: rgba(8, 24, 34, .82);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+    .frequency-scale { display: flex; justify-content: space-between; padding: 5px 10px 7px 38px; color: #7d8c9a; font-size: 8px; font-variant-numeric: tabular-nums; }
+    .aoa-content { display: grid; min-height: 0; flex: 1 1 auto; place-items: center; padding: 5px 10px; background: #091522; }
+    .aoa-canvas { display: block; width: auto; height: 100%; max-width: 100%; aspect-ratio: 1; }
+    .aoa-legend { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-top: 1px solid #edf1f4; color: #7b8998; font-size: 8px; }
+    .legend-key { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: #74d7ba; }
+
+    .detail-section { margin-top: 17px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+    .section-heading h2 { color: #33475b; font-size: 12px; }
+    .section-heading p { margin: 3px 0 0; color: #8997a4; font-size: 9px; }
+    .live-section-heading { margin-bottom: 14px; }
+    .detail-actions { display: flex; align-items: center; gap: 8px; }
+    .count-label { color: #81909d; font-size: 9px; font-variant-numeric: tabular-nums; }
+    .add-button {
+      display: inline-flex;
+      min-height: 30px;
+      align-items: center;
+      gap: 6px;
+      padding: 0 9px;
+      border: 1px solid #bfd9d3;
+      border-radius: 5px;
+      color: #24776e;
+      background: #f5fbf9;
+      font-size: 10px;
+      font-weight: 680;
+    }
+    .add-button:hover:not(:disabled) { border-color: #85bdb1; background: #eaf6f2; }
+    .add-button:disabled { cursor: not-allowed; opacity: .48; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+    .detail-card { display: flex; min-height: 175px; flex-direction: column; }
+    .detail-card .panel-heading { min-height: 42px; }
+    .detail-card .panel-title-wrap { gap: 7px; }
+    .detail-card .panel-icon { width: 23px; height: 23px; font-size: 12px; }
+    .detail-card h2 { font-size: 10px; }
+    .detail-chart { position: relative; min-height: 120px; flex: 1 1 auto; padding: 8px 10px; background: var(--plot); }
+    .detail-footer { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-top: 1px solid #edf1f4; color: #8593a0; font-size: 8px; }
+    .remove-button {
+      display: grid;
+      width: 25px;
+      height: 25px;
+      place-items: center;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: #8794a1;
+      background: transparent;
+      font-size: 15px;
+    }
+    .remove-button:hover { border-color: #eed8d5; color: #a64e43; background: #fff7f5; }
+
+    .settings-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      background: rgba(12, 24, 38, .32);
+    }
+    .settings-drawer {
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 10;
+      display: flex;
+      width: min(390px, 92vw);
+      flex-direction: column;
+      padding: 20px;
+      border-left: 1px solid #dfe6ec;
+      background: #fff;
+      box-shadow: -16px 0 40px rgba(15, 32, 49, .15);
+    }
+    .drawer-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid #e8edf1; }
+    .drawer-heading h2 { font-size: 16px; }
+    .drawer-heading p { margin: 5px 0 0; color: #7d8c9a; font-size: 11px; line-height: 1.5; }
+    .drawer-close { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #e0e7ec; border-radius: 5px; color: #536477; background: #fff; font-size: 17px; }
+    .drawer-content { display: grid; gap: 17px; padding: 19px 0; }
+    .drawer-field { display: grid; gap: 7px; }
+    .drawer-field label, .drawer-field legend { color: #56677a; font-size: 11px; font-weight: 650; }
+    .drawer-field select { height: 34px; padding: 0 8px; border: 1px solid #dbe3e9; border-radius: 5px; color: #34465b; background: #fff; font-size: 11px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #4d5f73; font-size: 11px; }
+    .drawer-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 13px; border-top: 1px solid #e8edf1; }
+    .drawer-footer button { min-height: 33px; padding: 0 11px; border: 1px solid #dce4e9; border-radius: 5px; color: #4a5b6d; background: #fff; font-size: 11px; }
+    .drawer-footer .apply { border-color: #167b73; color: #fff; background: #167b73; }
+
+    @media (max-width: 950px) {
+      .topbar { align-items: flex-start; }
+      .toolbar { flex-wrap: wrap; justify-content: flex-start; }
+      .live-indicator { display: none; }
+    }
+    @media (max-width: 760px) {
+      .topbar { position: static; flex-direction: column; align-items: stretch; gap: 0; }
+      .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; gap: 9px; }
+      .toolbar .control { width: 100%; justify-content: space-between; }
+      .toolbar .control select { width: auto; min-width: 0; flex: 1; }
+      .frequency-control { justify-content: start; }
+      .amplitude-control { width: 100%; }
+      .toolbar-actions { grid-column: 1 / -1; justify-content: flex-end; }
+      .visual-row { grid-template-columns: minmax(0, 1fr); height: auto; }
+      .visual-panel { min-height: 270px; }
+      .visual-panel.aoa-panel { min-height: 300px; }
+      .aoa-canvas { width: auto; height: 240px; max-width: 100%; }
+      .detail-grid { grid-template-columns: minmax(0, 1fr); }
+      .detail-card { min-height: 165px; }
+      .workspace { padding-top: 17px; }
+    }
+    @media (max-width: 430px) {
+      .live-section-heading { align-items: flex-start; flex-direction: column; gap: 7px; }
+      .toolbar { grid-template-columns: minmax(0, 1fr); }
+      .toolbar-actions { grid-column: auto; justify-content: stretch; }
+      .toolbar-actions > * { flex: 1; }
+      .frequency-control input { width: 90px; }
+      .detail-actions { gap: 5px; }
+      .count-label { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="toolbar" aria-label="Datenansicht steuern">
+        <div class="control">
+          <label for="receiver">Receiver</label>
+          <select id="receiver">
+            <option>RX-01 · UDP-Standard</option>
+            <option>RX-02 · Nord</option>
+            <option>RX-03 · Süd</option>
+          </select>
+        </div>
+        <div class="control">
+          <span class="control-label">Frequenz · GHz</span>
+          <div class="frequency-control">
+            <label><span class="control-label">Von</span><input aria-label="Frequenz von GHz" type="number" value="8.8" min="0" max="59.9" step="0.1"></label>
+            <span class="frequency-dash" aria-hidden="true">–</span>
+            <label><span class="control-label">Bis</span><input aria-label="Frequenz bis GHz" type="number" value="10.2" min="0.1" max="60" step="0.1"></label>
+          </div>
+        </div>
+        <div class="control amplitude-control">
+          <label for="amplitude">Amplitude</label>
+          <input id="amplitude" type="range" min="-80" max="-40" value="-65" step="1">
+          <output class="amplitude-value" id="amplitude-value">−65 dBm</output>
+        </div>
+        <div class="toolbar-actions">
+          <span class="live-indicator"><i class="live-dot" aria-hidden="true"></i>LIVE · 24 ms</span>
+          <button class="theme-button" id="toggle-theme" type="button" aria-label="Helles Theme aktivieren" title="Helles Theme aktivieren">☼</button>
+          <button class="settings-button" id="open-settings" type="button" aria-haspopup="dialog" aria-expanded="false">⚙ <span>Einstellungen</span></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="section-heading live-section-heading">
+        <div><h2>Liveanzeige</h2><p>Wasserfall, Einfallswinkel und Pulsdetails im gemeinsamen Arbeitsbereich.</p></div>
+        <span class="updated">Letzte Aktualisierung · gerade eben</span>
+      </div>
+
+      <section class="visual-row" aria-label="Live-Visualisierungen">
+        <article class="panel visual-panel" aria-labelledby="waterfall-title">
+          <header class="panel-heading">
+            <div class="panel-title-wrap">
+              <span class="panel-icon" aria-hidden="true">▥</span>
+              <div><h2 id="waterfall-title">Wasserfall</h2><p class="panel-subtitle">Frequenzbelegung über Zeit · neueste Zeile oben</p></div>
+            </div>
+            <span class="panel-meta">RX-01 <span aria-hidden="true">·</span> 30 s</span>
+          </header>
+          <div class="visual-content waterfall-content">
+            <div class="time-labels" aria-hidden="true"><span>jetzt</span><span>−7.5 s</span><span>−15 s</span><span>−22.5 s</span><span>−30 s</span></div>
+            <canvas class="waterfall-canvas" id="waterfall-canvas" role="img" aria-label="Frequenzbelegung als Wasserfall über die letzten 30 Sekunden"></canvas>
+            <span class="plot-label">LIVE</span>
+          </div>
+          <div class="frequency-scale" aria-hidden="true"><span>8.8 GHz</span><span>9.15 GHz</span><span>9.5 GHz</span><span>9.85 GHz</span><span>10.2 GHz</span></div>
+        </article>
+
+        <article class="panel visual-panel aoa-panel" aria-labelledby="aoa-title">
+          <header class="panel-heading">
+            <div class="panel-title-wrap">
+              <span class="panel-icon aoa" aria-hidden="true">◎</span>
+              <div><h2 id="aoa-title">Einfallswinkel · AOA</h2><p class="panel-subtitle">Richtung und Signalstärke</p></div>
+            </div>
+            <span class="panel-meta">0° Nord</span>
+          </header>
+          <div class="aoa-content">
+            <canvas class="aoa-canvas" id="aoa-canvas" role="img" aria-label="Polardiagramm mit Einfallswinkeln der Pulse"></canvas>
+          </div>
+          <footer class="aoa-legend">
+            <span class="legend-key"><i class="legend-dot" aria-hidden="true"></i>RX-01</span>
+            <span>Radius · Amplitude</span>
+            <span>10 s</span>
+          </footer>
+        </article>
+      </section>
+
+      <section class="detail-section" aria-labelledby="detail-heading">
+        <div class="section-heading">
+          <div><h2 id="detail-heading">Pulsdetails</h2><p>Korrelierte Messansichten für den ausgewählten Receiver.</p></div>
+          <div class="detail-actions">
+            <span class="count-label" id="detail-count">2 von 4 Ansichten</span>
+            <button class="add-button" id="add-detail" type="button" aria-label="Detailansicht hinzufügen">＋ <span>Ansicht hinzufügen</span></button>
+          </div>
+        </div>
+        <div class="detail-grid" id="detail-grid" aria-live="polite">
+          <article class="panel detail-card" data-chart="toa">
+            <header class="panel-heading"><div class="panel-title-wrap"><span class="panel-icon" aria-hidden="true">⌁</span><h2>Power über TOA</h2></div><button class="remove-button" type="button" aria-label="Power über TOA entfernen">×</button></header>
+            <div class="detail-chart"><canvas class="detail-canvas" role="img" aria-label="Pulsleistung über der Ankunftszeit"></canvas></div>
+            <footer class="detail-footer"><span>Fenster · 250 ms</span><span>Power · dBm</span><span>Live</span></footer>
+          </article>
+          <article class="panel detail-card" data-chart="pri">
+            <header class="panel-heading"><div class="panel-title-wrap"><span class="panel-icon aoa" aria-hidden="true">Δ</span><h2>ΔTOA · Pulswiederholrate</h2></div><button class="remove-button" type="button" aria-label="Delta TOA entfernen">×</button></header>
+            <div class="detail-chart"><canvas class="detail-canvas" role="img" aria-label="Pulsabstände über der Ankunftszeit"></canvas></div>
+            <footer class="detail-footer"><span>Ø PRI · 820 µs</span><span>Jitter · 18 µs</span><span>Live</span></footer>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="settings-backdrop" id="settings-backdrop" hidden></div>
+  <aside class="settings-drawer" id="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="drawer-heading">
+      <div><h2 id="settings-title">Ansichtseinstellungen</h2><p>Zusätzliche Optionen für die synchronisierten Live-Diagramme.</p></div>
+      <button class="drawer-close" id="close-settings" type="button" aria-label="Einstellungen schließen">×</button>
+    </div>
+    <div class="drawer-content">
+      <div class="drawer-field">
+        <label for="time-window">Zeitfenster Wasserfall & AOA</label>
+        <select id="time-window"><option>5 Sekunden</option><option selected>10 Sekunden</option><option>30 Sekunden</option></select>
+      </div>
+      <div class="drawer-field">
+        <label for="radius-mode">AOA-Radius zeigt</label>
+        <select id="radius-mode"><option selected>Amplitude</option><option>Frequenz</option><option>Pulsalter</option></select>
+      </div>
+      <div class="drawer-field">
+        <label for="palette">Farbpalette</label>
+        <select id="palette"><option selected>Spektrum</option><option>Farbenblind-freundlich</option></select>
+      </div>
+      <label class="toggle-row"><span>Automatisch aktualisieren</span><input type="checkbox" checked></label>
+      <label class="toggle-row"><span>Signal-Lücken markieren</span><input type="checkbox" checked></label>
+    </div>
+    <div class="drawer-footer"><button id="cancel-settings" type="button">Abbrechen</button><button class="apply" id="apply-settings" type="button">Übernehmen</button></div>
+  </aside>
+
+  <template id="detail-template">
+    <article class="panel detail-card">
+      <header class="panel-heading"><div class="panel-title-wrap"><span class="panel-icon" aria-hidden="true"></span><h2></h2></div><button class="remove-button" type="button">×</button></header>
+      <div class="detail-chart"><canvas class="detail-canvas" role="img"></canvas></div>
+      <footer class="detail-footer"><span>Fenster · 250 ms</span><span>Live-Daten</span><span>RX-01</span></footer>
+    </article>
+  </template>
+
+  <script>
+    const palette = ['#38b9ad', '#6ccbb5', '#55a7d6', '#e4b85e'];
+    const chartTypes = [
+      { id: 'frequency', title: 'Frequenz über TOA', icon: '∿', color: '#58bce0', label: 'Pulsfrequenz über Ankunftszeit' },
+      { id: 'power', title: 'Power-Verteilung', icon: '▥', color: '#e5b75a', label: 'Verteilung der Pulsleistung' },
+      { id: 'width', title: 'Pulsbreite über TOA', icon: '⌁', color: '#b598e8', label: 'Pulsbreite über Ankunftszeit' },
+      { id: 'angle', title: 'AOA über TOA', icon: '◎', color: '#6ccbb5', label: 'Einfallswinkel über Ankunftszeit' },
+    ];
+    const grid = document.getElementById('detail-grid');
+    const countLabel = document.getElementById('detail-count');
+    const addButton = document.getElementById('add-detail');
+
+    function resizeCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.max(1, Math.round(rect.width * ratio));
+      const height = Math.max(1, Math.round(rect.height * ratio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return { ctx, width: rect.width, height: rect.height };
+    }
+
+    function drawWaterfall() {
+      const canvas = document.getElementById('waterfall-canvas');
+      const surface = resizeCanvas(canvas);
+      if (!surface) return;
+      const { ctx, width, height } = surface;
+      ctx.fillStyle = '#0b1522';
+      ctx.fillRect(0, 0, width, height);
+      for (let row = 0; row < 64; row++) {
+        const y = row * height / 64;
+        const band = Math.sin(row * .23) * .5 + .5;
+        for (let column = 0; column < 150; column++) {
+          const waveA = Math.exp(-Math.pow((column - (31 + Math.sin(row * .13) * 7)) / 9, 2));
+          const waveB = Math.exp(-Math.pow((column - (91 + Math.cos(row * .09) * 11)) / 14, 2));
+          const burst = Math.sin(column * .71 + row * .37) > .84 ? .24 : 0;
+          const strength = Math.min(1, (waveA * .83 + waveB * .56 + burst) * (.64 + band * .3));
+          if (strength < .12) continue;
+          ctx.fillStyle = strength > .67 ? '#f0bd5a' : strength > .37 ? '#33b8ae' : '#1a6f91';
+          ctx.globalAlpha = .35 + strength * .64;
+          ctx.fillRect(column * width / 150, y, Math.ceil(width / 150), Math.ceil(height / 64));
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(190, 211, 227, .13)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 5; i++) {
+        const x = Math.round(i * width / 5);
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      }
+      for (let i = 1; i < 4; i++) {
+        const y = Math.round(i * height / 4);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+    }
+
+    function drawAoa() {
+      const canvas = document.getElementById('aoa-canvas');
+      const surface = resizeCanvas(canvas);
+      if (!surface) return;
+      const { ctx, width, height } = surface;
+      const size = Math.min(width, height);
+      const centerX = width / 2, centerY = height / 2, radius = size * .43;
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = 'rgba(168, 193, 214, .24)';
+      ctx.lineWidth = 1;
+      for (const fraction of [.25, .5, .75, 1]) {
+        ctx.beginPath(); ctx.arc(centerX, centerY, radius * fraction, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (let angle = 0; angle < 180; angle += 45) {
+        const radians = (angle - 90) * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(centerX - Math.cos(radians) * radius, centerY - Math.sin(radians) * radius);
+        ctx.lineTo(centerX + Math.cos(radians) * radius, centerY + Math.sin(radians) * radius);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#94a8b8';
+      ctx.font = '9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('0°', centerX, centerY - radius - 5);
+      ctx.fillText('90°', centerX + radius + 12, centerY + 3);
+      ctx.fillText('180°', centerX, centerY + radius + 12);
+      ctx.fillText('270°', centerX - radius - 15, centerY + 3);
+      for (let i = 0; i < 95; i++) {
+        const angle = (-90 + Math.sin(i * 8.17) * 28 + Math.cos(i * 2.31) * 12) * Math.PI / 180;
+        const distance = radius * (.26 + ((Math.sin(i * 5.3) + 1) / 2) * .69);
+        const x = centerX + Math.cos(angle) * distance;
+        const y = centerY + Math.sin(angle) * distance;
+        ctx.beginPath();
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.globalAlpha = .52 + (i % 5) * .09;
+        ctx.arc(x, y, i % 9 === 0 ? 2.8 : 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawDetail(canvas, type, seed = 0) {
+      const surface = resizeCanvas(canvas);
+      if (!surface) return;
+      const { ctx, width, height } = surface;
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = 'rgba(185, 204, 220, .16)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = Math.round(i * height / 4);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+      const color = type.color || '#51bcae';
+      if (type.id === 'power') {
+        const bars = 48;
+        for (let i = 0; i < bars; i++) {
+          const center = .5 + Math.sin(i * .49) * .12;
+          const density = Math.max(0, Math.exp(-Math.pow((i / bars - center) * 5, 2)) + Math.sin(i * 4.7) * .035);
+          const barHeight = Math.max(2, density * height * .8);
+          ctx.fillStyle = color;
+          ctx.globalAlpha = .42 + density * .5;
+          ctx.fillRect(i * width / bars + 1, height - barHeight - 3, Math.max(1, width / bars - 2), barHeight);
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
+      ctx.fillStyle = color;
+      for (let i = 0; i < 72; i++) {
+        const x = 5 + i / 71 * (width - 10);
+        const trend = type.id === 'angle' ? Math.sin(i * .11 + seed) * .22 : Math.sin(i * .19 + seed) * .13;
+        const jitter = Math.sin(i * 11.73 + seed * 3) * .11 + Math.cos(i * 4.21) * .06;
+        let yRatio = .5 + trend + jitter;
+        if (type.id === 'pri') yRatio = .53 + Math.sin(i * .09) * .05 + Math.sin(i * 2.1 + seed) * .13;
+        const y = Math.max(4, Math.min(height - 4, yRatio * height));
+        ctx.globalAlpha = .62 + (i % 4) * .09;
+        ctx.beginPath(); ctx.arc(x, y, i % 7 === 0 ? 2.2 : 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = .32;
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const x = i / 80 * width;
+        const y = height * (.5 + Math.sin(i * .12 + seed) * .16);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function redraw() {
+      drawWaterfall();
+      drawAoa();
+      grid.querySelectorAll('.detail-card').forEach((card, index) => {
+        const canvas = card.querySelector('canvas');
+        const type = chartTypes.find(item => item.id === card.dataset.chart) || chartTypes[0];
+        if (canvas) drawDetail(canvas, type, index + 1);
+      });
+    }
+
+    function updateDetailCount() {
+      const cards = grid.querySelectorAll('.detail-card');
+      countLabel.textContent = `${cards.length} von 4 Ansichten`;
+      addButton.disabled = cards.length >= 4;
+      addButton.setAttribute('aria-disabled', String(cards.length >= 4));
+      cards.forEach(card => {
+        const remove = card.querySelector('.remove-button');
+        remove.disabled = cards.length <= 1;
+        remove.hidden = cards.length <= 1;
+      });
+      redraw();
+    }
+
+    addButton.addEventListener('click', () => {
+      const current = new Set([...grid.querySelectorAll('.detail-card')].map(card => card.dataset.chart));
+      const next = chartTypes.find(type => !current.has(type.id));
+      if (!next || grid.querySelectorAll('.detail-card').length >= 4) return;
+      const fragment = document.getElementById('detail-template').content.cloneNode(true);
+      const card = fragment.querySelector('.detail-card');
+      card.dataset.chart = next.id;
+      card.querySelector('.panel-icon').textContent = next.icon;
+      card.querySelector('.panel-icon').style.color = next.color;
+      card.querySelector('.panel-icon').style.background = `${next.color}22`;
+      card.querySelector('h2').textContent = next.title;
+      card.querySelector('canvas').setAttribute('aria-label', next.label);
+      card.querySelector('.remove-button').setAttribute('aria-label', `${next.title} entfernen`);
+      grid.append(fragment);
+      updateDetailCount();
+    });
+
+    grid.addEventListener('click', event => {
+      const button = event.target.closest('.remove-button');
+      if (!button || grid.querySelectorAll('.detail-card').length <= 1) return;
+      button.closest('.detail-card').remove();
+      updateDetailCount();
+    });
+
+    document.getElementById('amplitude').addEventListener('input', event => {
+      document.getElementById('amplitude-value').value = `${event.target.value.replace('-', '−')} dBm`;
+    });
+
+    const drawer = document.getElementById('settings-drawer');
+    const backdrop = document.getElementById('settings-backdrop');
+    const openButton = document.getElementById('open-settings');
+    const closeButton = document.getElementById('close-settings');
+    function openSettings() {
+      drawer.hidden = false;
+      backdrop.hidden = false;
+      openButton.setAttribute('aria-expanded', 'true');
+      closeButton.focus();
+    }
+    function closeSettings() {
+      drawer.hidden = true;
+      backdrop.hidden = true;
+      openButton.setAttribute('aria-expanded', 'false');
+      openButton.focus();
+    }
+    openButton.addEventListener('click', openSettings);
+    closeButton.addEventListener('click', closeSettings);
+    document.getElementById('cancel-settings').addEventListener('click', closeSettings);
+    document.getElementById('apply-settings').addEventListener('click', closeSettings);
+    backdrop.addEventListener('click', closeSettings);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !drawer.hidden) closeSettings();
+    });
+    const themeButton = document.getElementById('toggle-theme');
+    themeButton.addEventListener('click', () => {
+      const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = nextTheme;
+      const activateLabel = nextTheme === 'dark' ? 'Helles Theme aktivieren' : 'Dunkles Theme aktivieren';
+      themeButton.setAttribute('aria-label', activateLabel);
+      themeButton.title = activateLabel;
+      themeButton.textContent = nextTheme === 'dark' ? '☼' : '◐';
+    });
+    window.addEventListener('resize', redraw);
+
+    updateDetailCount();
+  </script>
+</body>
+</html>

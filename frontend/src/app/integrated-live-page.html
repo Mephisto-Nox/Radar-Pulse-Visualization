@@ -1,0 +1,118 @@
+<main class="integrated-live">
+  <section class="live-toolbar" [attr.aria-label]="i18n.t('integratedToolbar')">
+    <a class="home-button" routerLink="/start" [attr.aria-label]="i18n.t('integratedHome')" [attr.title]="i18n.t('integratedHome')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+      </svg>
+    </a>
+    <label class="toolbar-control receiver-control">
+      <span>{{ i18n.t('receiver') }}</span>
+      <select [value]="receiverId()" (change)="setReceiver($any($event.target).value)">
+        @for (receiver of stream.receivers(); track receiver) {
+          <option [value]="receiver">{{ receiver }}{{ receiver === stream.defaultReceiverId() ? ' · ' + i18n.t('defaultUdpReceiver') : '' }}</option>
+        }
+      </select>
+    </label>
+    <div class="toolbar-control frequency-control">
+      <span class="control-label">{{ i18n.t('frequencyBand') }} · GHz</span>
+      <div class="frequency-inputs">
+        <label><span>{{ i18n.t('frequencyStart') }}</span><input id="integrated-frequency-from" type="number" min="0" max="59.9" step="0.1" [value]="frequencyFromGHz()" (change)="setFrequencyFrom($any($event.target).value)" /></label>
+        <span class="range-divider" aria-hidden="true">–</span>
+        <label><span>{{ i18n.t('frequencyEnd') }}</span><input id="integrated-frequency-to" type="number" min="0.1" max="60" step="0.1" [value]="frequencyToGHz()" (change)="setFrequencyTo($any($event.target).value)" /></label>
+      </div>
+    </div>
+    <label class="toolbar-control amplitude-control">
+      <span>{{ i18n.t('amplitudeThreshold') }}</span>
+      <span class="amplitude-input">
+        <input id="integrated-amplitude" type="range" min="-80" max="-40" step="1" [value]="amplitudeThresholdDbm()" (input)="setAmplitude($any($event.target).value)" />
+        <output>{{ amplitudeThresholdDbm() }} {{ i18n.t('thresholdDbm') }}</output>
+      </span>
+    </label>
+    @if (selectedFrequencyBands().length > 0) {
+      <button class="clear-filter" type="button" [attr.aria-label]="i18n.t('integratedClearFrequencyFilter')" (click)="clearFrequencySelection()">
+        {{ frequencyFilterLabel() }} <span aria-hidden="true">×</span>
+      </button>
+    }
+    @if (selectedSector()) {
+      <button class="clear-filter" type="button" [attr.aria-label]="i18n.t('clearSector')" (click)="clearSectorSelection()">
+        {{ sectorFilterLabel() }} <span aria-hidden="true">×</span>
+      </button>
+    }
+    <div class="toolbar-actions">
+      <button class="live-pause-button" [class.paused]="isPaused()" type="button"
+        [attr.aria-pressed]="isPaused()" (click)="togglePause()">
+        <span aria-hidden="true">{{ isPaused() ? '▶' : 'Ⅱ' }}</span>{{ i18n.t(isPaused() ? 'resume' : 'pause') }}
+      </button>
+      <button #settingsButton class="settings-button" type="button" [attr.aria-expanded]="settingsOpen()" aria-haspopup="dialog" (click)="openSettings()">
+        <span aria-hidden="true">⚙</span>{{ i18n.t('settings') }}
+      </button>
+    </div>
+  </section>
+
+  <header class="live-heading">
+    <div>
+      <h1>{{ i18n.t('liveDisplay') }}</h1>
+      <p>{{ i18n.t('integratedSubtitle') }}</p>
+    </div>
+  </header>
+
+  <section class="visual-row" [attr.aria-label]="i18n.t('integratedVisualizations')">
+    <app-live-dashboard-page
+      [integrated]="true"
+      [displayFrequencyFromGHz]="frequencyFromGHz()"
+      [displayFrequencyToGHz]="frequencyToGHz()"
+      [displayAmplitudeThresholdDbm]="amplitudeThresholdDbm()"
+      [paused]="isPaused()"
+      [selectedFrequencyBands]="selectedFrequencyBands()"
+      (frequencyBandsSelected)="setFrequencySelection($event)" />
+    <app-aoa-display
+      [integrated]="true"
+      [isPaused]="isPaused()"
+      [receiverId]="receiverId()"
+      [timeWindowSeconds]="timeWindowSeconds()"
+      [frequencyFromGHz]="aoaFrequencyRange().fromGHz"
+      [frequencyToGHz]="aoaFrequencyRange().toGHz"
+      [frequencyRangeAvailable]="aoaFrequencyRange().available"
+      [amplitudeThresholdDbm]="amplitudeThresholdDbm()"
+      [radiusModeInput]="radiusMode()"
+      [sector]="selectedSector()"
+      (sectorChanged)="setSector($event)" />
+  </section>
+
+  <app-integrated-detail-workspace [receiverId]="receiverId()" [isPaused]="isPaused()" [waterfallWindowSeconds]="timeWindowSeconds()" />
+</main>
+
+@if (settingsOpen()) {
+  <div class="settings-backdrop" (click)="cancelSettings()" aria-hidden="true"></div>
+  <aside #settingsDrawer class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="integrated-settings-title">
+    <header class="drawer-heading">
+      <div>
+        <h2 id="integrated-settings-title">{{ i18n.t('integratedSettingsTitle') }}</h2>
+        <p>{{ i18n.t('integratedSettingsDescription') }}</p>
+      </div>
+      <button #settingsCloseButton class="drawer-close" type="button" [attr.aria-label]="i18n.t('close')" (click)="cancelSettings()">×</button>
+    </header>
+    <div class="drawer-content">
+      <label class="drawer-field">
+        <span>{{ i18n.t('timeWindow') }}</span>
+        <select [value]="draftTimeWindowSeconds()" (change)="setDraftTimeWindow($any($event.target).value)">
+          <option value="5">5 s</option>
+          <option value="10">10 s</option>
+          <option value="30">30 s</option>
+        </select>
+      </label>
+      <label class="drawer-field">
+        <span>{{ i18n.t('radiusMode') }}</span>
+        <select [value]="draftRadiusMode()" (change)="setDraftRadiusMode($any($event.target).value)">
+          <option value="amplitude">{{ i18n.t('amplitude') }}</option>
+          <option value="frequency">{{ i18n.t('frequency') }}</option>
+          <option value="age">{{ i18n.t('pulseAge') }}</option>
+        </select>
+      </label>
+    </div>
+    <footer class="drawer-footer">
+      <button type="button" (click)="cancelSettings()">{{ i18n.t('cancel') }}</button>
+      <button class="apply" type="button" (click)="applySettings()">{{ i18n.t('apply') }}</button>
+    </footer>
+  </aside>
+}

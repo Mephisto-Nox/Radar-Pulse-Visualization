@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { Schema, Table, tableFromArrays, tableFromIPC, tableToIPC } from 'apache-arrow';
+import { FrequencyRangeMHz } from './pulse-detail-filters.service';
 
 export interface DetailPulse {
   receiverId: string;
@@ -14,6 +15,7 @@ export interface DetailSubscription {
   receiverId: string; windowMs: number; selectionMode: 'emitter' | 'range' | 'frequencies';
   emitterRef: number; frequencyFromMHz: number; frequencyToMHz: number;
   frequenciesMHz: number[]; toleranceMHz: number; filterFrequencyFromMHz: number; filterFrequencyToMHz: number;
+  filterFrequencyRangesMHz: FrequencyRangeMHz[];
   angleFromDegrees: number; angleToDegrees: number; pulseWidthFromUs: number; pulseWidthToUs: number;
   powerFromDbm: number; powerToDbm: number; paused: boolean;
 }
@@ -190,7 +192,9 @@ export class PulseDetailStreamService {
     const c=this.configuration!;
     const frequencyMHz=pulse.frequencyKHz/1000, widthUs=pulse.pulseWidthNs/1000, powerDbm=pulse.powerTenthDbm/10, angle=pulse.aoaHundredthDegree/100;
     const angleMatches=c.angleFromDegrees<=c.angleToDegrees?angle>=c.angleFromDegrees&&angle<=c.angleToDegrees:angle>=c.angleFromDegrees||angle<=c.angleToDegrees;
-    return frequencyMHz>=c.filterFrequencyFromMHz&&frequencyMHz<=c.filterFrequencyToMHz&&angleMatches
+    const frequencyMatches = c.filterFrequencyRangesMHz.some(range =>
+      frequencyMHz >= range.fromMHz && frequencyMHz <= range.toMHz);
+    return frequencyMatches&&angleMatches
       &&widthUs>=c.pulseWidthFromUs&&widthUs<=c.pulseWidthToUs&&powerDbm>=c.powerFromDbm&&powerDbm<=c.powerToDbm;
   }
   private anchorToa(incomingToa: bigint, resetRate: boolean): void {

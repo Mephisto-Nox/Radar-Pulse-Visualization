@@ -26,6 +26,9 @@ button, input { font: inherit; }
 :root[data-theme='dark'] .screen-status { border-color: #3b4855; color: #b6c3cf; background: #202a35; }
 :root[data-theme='dark'] .screen-status.active { border-color: #31574f; color: #9bddcd; background: #1d342f; }
 :root[data-theme='dark'] .screen-status.warning { border-color: #685334; color: #f0ca82; background: #342d21; }
+:root[data-theme='dark'] .stream-status-icon.status-active { color: #8bd1bb; background: #1a302c; }
+:root[data-theme='dark'] .stream-status-icon.status-inactive { color: #a0adba; background: #29333d; }
+:root[data-theme='dark'] .stream-status-icon.status-warning { color: #f0ca82; background: #342d21; }
 
 :root[data-theme='dark'] .control-panel,
 :root[data-theme='dark'] .waterfall-panel,
@@ -85,3 +88,48 @@ button, input { font: inherit; }
 :root[data-theme='dark'] .primary-action:hover { background: #8bd9cb; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+
+.frequency-axis { position: relative; height: 15px; margin: 6px 14px 0 72px; color: #69798a; font-size: 10px; font-variant-numeric: tabular-nums; }
+.frequency-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.frequency-axis span.edge-start { transform: none; }
+.frequency-axis span.edge-end { transform: translateX(-100%); }
+.density-scale { display: flex; align-items: center; flex: 0 0 auto; gap: 5px; }
+.density-scale small { color: #8995a2; font-size: 9px; font-variant-numeric: tabular-nums; }
+.legend-gradient { width: 150px; height: 9px; flex: 0 0 150px; border: 1px solid #dce4e8; border-radius: 3px; background: linear-gradient(90deg, #0b1522 0%, #155b7d 25%, #27b7be 60%, #f8c259 100%); }
+.stream-status-icon { transition: color .18s ease, background-color .18s ease; }
+:root .stream-status-icon.status-active { color: #16877f; background: #e4f3ef; }
+:root .stream-status-icon.status-inactive { color: #8593a1; background: #edf1f4; }
+:root .stream-status-icon.status-warning { color: #a97020; background: #fff2db; }
+
+.integrated-shell app-integrated-live-page { display: block; height: 100%; min-height: 0; }
+.integrated-shell app-integrated-live-page .integrated-live { display: flex; height: 100%; min-height: 0; flex-direction: column; gap: 8px; }
+.integrated-shell app-integrated-live-page .live-toolbar { min-height: 48px; flex: 0 0 auto; gap: 8px 14px; padding: 6px 9px; border-radius: 5px; }
+.integrated-shell app-integrated-live-page .live-heading { flex: 0 0 auto; margin: 0; }
+.integrated-shell app-integrated-live-page .live-heading p,
+.integrated-shell app-integrated-detail-workspace .section-heading p { display: none; }
+.integrated-shell app-integrated-live-page .visual-row { height: auto; min-height: 200px; max-height: 42%; flex: 0 0 34%; }
+.integrated-shell app-integrated-detail-workspace { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; }
+.integrated-shell app-integrated-detail-workspace .detail-section { display: flex; height: 100%; min-height: 0; flex-direction: column; margin-top: 0; }
+.integrated-shell app-integrated-detail-workspace .section-heading { flex: 0 0 auto; margin-bottom: 7px; }
+.integrated-shell app-integrated-detail-workspace .detail-grid { min-height: 0; flex: 1 1 auto; align-content: stretch; grid-template-rows: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
+.integrated-shell app-integrated-detail-workspace .detail-grid.multi-row { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.integrated-shell app-integrated-detail-workspace .detail-card-wrap { height: auto; min-height: 0; }
+.integrated-shell app-integrated-detail-workspace .detail-card-wrap > app-integrated-detail-chart { display: block; height: 100%; min-height: 0; }
+
+@media (max-height: 700px) {
+  .integrated-shell app-integrated-live-page .visual-row { min-height: 170px; }
+}
+
+@media (max-width: 760px) {
+  .integrated-shell .integrated-page-content { padding: 8px; }
+}
+
+@media (max-width: 640px) {
+  .integrated-shell app-integrated-live-page .integrated-live { min-height: 100%; height: auto; }
+  .integrated-shell app-integrated-live-page .visual-row { max-height: none; flex-basis: auto; }
+  .integrated-shell app-integrated-detail-workspace .detail-section,
+  .integrated-shell app-integrated-detail-workspace .detail-grid { flex: 0 0 auto; }
+  .integrated-shell app-integrated-detail-workspace .detail-grid,
+  .integrated-shell app-integrated-detail-workspace .detail-grid.multi-row { grid-template-rows: none; }
+  .integrated-shell app-integrated-detail-workspace .detail-card-wrap { min-height: 180px; }
+}

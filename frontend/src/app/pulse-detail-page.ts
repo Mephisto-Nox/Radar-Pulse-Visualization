@@ -50,6 +50,7 @@ export class PulseDetailPage implements OnInit, OnDestroy {
   private readonly draw = effect(() => { this.detail.revision(); this.pulses(); this.selectedPulses(); this.mode(); this.showContext(); this.metric(); this.color(); this.windowMs(); this.isPaused(); this.viewSpanNs(); this.viewEndNs(); this.yMinimum(); this.yMaximum(); this.autoScale(); this.colorPalette(); requestAnimationFrame(() => this.render()); });
   private readonly syncFilters = effect(() => {
     this.filters.frequencyFromMHz(); this.filters.frequencyToMHz(); this.filters.angleFromDegrees(); this.filters.angleToDegrees();
+    this.filters.frequencyRangesMHz();
     this.filters.pulseWidthFromUs(); this.filters.pulseWidthToUs(); this.filters.powerFromDbm(); this.filters.powerToDbm();
     if (this.initialized) untracked(() => this.scheduleFilterUpdate());
   });
@@ -143,6 +144,7 @@ export class PulseDetailPage implements OnInit, OnDestroy {
       frequencyFromMHz: this.frequencyFrom(), frequencyToMHz: this.frequencyTo(),
       frequenciesMHz: this.frequencyListValid() ? this.frequencies().split(',').map(Number) : [], toleranceMHz: this.toleranceMHz(),
       filterFrequencyFromMHz: this.filters.frequencyFromMHz(), filterFrequencyToMHz: this.filters.frequencyToMHz(),
+      filterFrequencyRangesMHz: this.filters.frequencyRangesMHz(),
       angleFromDegrees: this.filters.angleFromDegrees(), angleToDegrees: this.filters.angleToDegrees(),
       pulseWidthFromUs: this.filters.pulseWidthFromUs(), pulseWidthToUs: this.filters.pulseWidthToUs(),
       powerFromDbm: this.filters.powerFromDbm(), powerToDbm: this.filters.powerToDbm(), paused: this.isPaused() };
