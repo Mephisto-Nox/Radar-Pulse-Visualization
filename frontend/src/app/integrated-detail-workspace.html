@@ -14,16 +14,21 @@
     </div>
   </header>
   <div class="detail-grid" [class.multi-row]="panels().length > 2">
-    @for (panel of panels(); track panel.id) {
+    @for (panel of panelViews(); track panel.id) {
       <div class="detail-card-wrap">
         <app-integrated-detail-chart
           [type]="panel.type"
-          [availableTypes]="availableTypesFor(panel.id)"
-          [pulses]="displayPulses()"
+          [availableTypes]="availableTypesFor()"
+          [pulses]="panel.pulses"
           [currentToaNs]="chartNowNs()"
           [memoryWindowMs]="waterfallWindowSeconds() * 1_000"
           [status]="detail.status()"
-          (typeChanged)="setPanelType(panel.id, $event)" />
+          [filterEnabled]="panel.filterEnabled"
+          [selectedRange]="panel.filter"
+          [activeFilters]="panel.activeFilters"
+          (typeChanged)="setPanelType(panel.id, $event)"
+          (rangeSelected)="setPanelFilter(panel.id, $event)"
+          (filterRemoved)="removePanelFilter($event)" />
         @if (panels().length > 1) {
           <button class="remove-button" type="button" [attr.aria-label]="removeLabel(panel.type)" (click)="removePanel(panel.id)">×</button>
         }

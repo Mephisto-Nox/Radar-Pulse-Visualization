@@ -129,7 +129,7 @@ describe('IntegratedDetailChart', () => {
     fixture.destroy();
   });
 
-  it('labels pulse-width axis values in microseconds', async () => {
+  it('labels pulse-width axis values in nanoseconds', async () => {
     const animationFrames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       animationFrames.push(callback);
@@ -169,7 +169,71 @@ describe('IntegratedDetailChart', () => {
     } as DOMRect);
     flushAnimationFrames(animationFrames);
 
-    expect(fillText.mock.calls.some(([label]) => String(label).includes('µs'))).toBe(true);
+    expect(fillText.mock.calls.some(([label]) => String(label).includes('500 ns'))).toBe(true);
+    expect(fillText.mock.calls.some(([label]) => String(label).includes('µs'))).toBe(false);
+    fixture.destroy();
+  });
+
+  it('emits the value range selected by a vertical drag', async () => {
+    const animationFrames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      animationFrames.push(callback);
+      return animationFrames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const fillRect = vi.fn();
+    const context = {
+      setTransform: vi.fn(),
+      fillRect,
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      fillText: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    await TestBed.configureTestingModule({
+      imports: [IntegratedDetailChart],
+      providers: [{ provide: LanguageService, useValue: { t: (key: string) => key } }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(IntegratedDetailChart);
+    const chart = fixture.componentInstance;
+    const selectedRanges: Array<{ from: number; to: number }> = [];
+    chart.rangeSelected.subscribe((range) => selectedRanges.push(range));
+    fixture.componentRef.setInput('type', 'frequency');
+    fixture.componentRef.setInput('filterEnabled', true);
+    fixture.componentRef.setInput('pulses', [pulse(900_000_000n), pulse(950_000_000n)]);
+    fixture.componentRef.setInput('currentToaNs', 1_000_000_000n);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100,
+      toJSON: () => ({}),
+    } as DOMRect);
+    Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn(), configurable: true });
+    flushAnimationFrames(animationFrames);
+
+    canvas.dispatchEvent(new MouseEvent('pointerdown', { clientY: 20, button: 0, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointermove', { clientY: 70, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientY: 70, bubbles: true }));
+    fixture.detectChanges();
+
+    expect(selectedRanges).toHaveLength(1);
+    expect(selectedRanges[0]!.from).toBeGreaterThan(9_399);
+    expect(selectedRanges[0]!.to).toBeLessThan(9_401);
+    expect(selectedRanges[0]!.from).toBeLessThan(selectedRanges[0]!.to);
+
+    fixture.componentRef.setInput('selectedRange', selectedRanges[0]);
+    fixture.detectChanges();
+    flushAnimationFrames(animationFrames);
+    expect(fillRect.mock.calls.some(([, y, width, height]) =>
+      Number(y) > 0 && width === 156 && Number(height) > 0)).toBe(true);
     fixture.destroy();
   });
 });

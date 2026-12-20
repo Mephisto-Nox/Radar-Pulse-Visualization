@@ -19,15 +19,32 @@
         </select>
       </label>
     }
+    @if (activeFilters().length > 0) {
+      <div class="detail-filter-chips" [attr.aria-label]="i18n.t('integratedAppliedFilters')">
+        @for (filter of activeFilters(); track filter.sourcePanelId) {
+          <button type="button" class="detail-filter-chip" [attr.aria-label]="filter.removeLabel" (click)="removeFilter(filter.sourcePanelId)">
+            {{ filter.label }} <span aria-hidden="true">×</span>
+          </button>
+        }
+      </div>
+    }
   </header>
   <div class="detail-chart">
-    <canvas #chartCanvas role="img" [attr.aria-label]="i18n.t(chartSpec().ariaKey)"></canvas>
+    <canvas #chartCanvas role="img" [class.filterable]="filterEnabled()"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerCancel()"
+      [attr.aria-label]="i18n.t(chartSpec().ariaKey) + (filterEnabled() ? ', ' + i18n.t('integratedDetailFilterHint') : '')"></canvas>
     @if (pulses().length === 0) {
       <span class="chart-empty">{{ i18n.t('integratedDetailWaiting') }}</span>
     }
   </div>
   <footer class="detail-footer">
     <span>{{ i18n.t('integratedDataWindow') }}</span>
+    @if (filterEnabled()) {
+      <span class="detail-filter-hint">{{ i18n.t('integratedDetailFilterHint') }}</span>
+    }
     <span>{{ i18n.t(chartSpec().titleKey) }}</span>
   </footer>
 </article>

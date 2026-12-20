@@ -300,12 +300,104 @@ describe('IntegratedLivePage', () => {
     expect(firstTypeSelect.value).toBe('width');
     expect(firstTypeSelect.getAttribute('aria-label')).toBe('Darstellung auswählen: Pulsdauer über TOA');
     expect(element.querySelector('.detail-card h3')?.textContent?.trim()).toBe('Pulsdauer über TOA');
-    expect(Array.from(typeSelects[1]!.options, (option) => option.value)).not.toContain('width');
+    const secondTypeSelect = typeSelects[1]!;
+    expect(Array.from(secondTypeSelect.options, (option) => option.value)).toContain('width');
+    secondTypeSelect.value = 'width';
+    secondTypeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(secondTypeSelect.value).toBe('width');
     expect(element.querySelectorAll('.detail-card').length).toBe(4);
 
     element.querySelector<HTMLButtonElement>('.remove-button')!.click();
     fixture.detectChanges();
     expect(element.querySelectorAll('.detail-card').length).toBe(3);
+    fixture.destroy();
+  });
+
+  it('cascades vertical detail filters to later views and exposes them as removable chips', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, detail } = await setup();
+    fixture.detectChanges();
+
+    const pulses = [
+      { ...detailPulse(1_000_000_000n), powerTenthDbm: -600, frequencyKHz: 9_000_000 },
+      { ...detailPulse(1_000_010_000n), powerTenthDbm: -400, frequencyKHz: 9_100_000 },
+      { ...detailPulse(1_000_020_000n), powerTenthDbm: -600, frequencyKHz: 9_400_000 },
+      { ...detailPulse(1_000_030_000n), powerTenthDbm: -700, frequencyKHz: 9_600_000 },
+    ];
+    detail.pulses.set(pulses);
+    fixture.detectChanges();
+
+    const charts = () => fixture.debugElement.queryAll(By.directive(IntegratedDetailChart))
+      .map((debugElement) => debugElement.componentInstance as IntegratedDetailChart);
+    charts()[0]!.rangeSelected.emit({ from: -65, to: -55 });
+    fixture.detectChanges();
+    expect(charts()[0]!.selectedRange()).toEqual({ from: -65, to: -55 });
+    expect(charts()[1]!.pulses().map((pulse) => pulse.toaNs)).toEqual([
+      1_000_000_000n,
+      1_000_020_000n,
+    ]);
+    expect(charts()[1]!.activeFilters()).toHaveLength(1);
+
+    expect(charts()[1]!.filterEnabled()).toBe(true);
+    charts()[1]!.rangeSelected.emit({ from: 19, to: 21 });
+    fixture.detectChanges();
+    expect(charts()[1]!.selectedRange()).toEqual({ from: 19, to: 21 });
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.add-button')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.add-button')!.click();
+    fixture.detectChanges();
+    expect(charts()).toHaveLength(4);
+
+    expect(charts()[2]!.pulses().map((pulse) => pulse.toaNs)).toEqual([1_000_020_000n]);
+    expect(charts()[2]!.activeFilters()).toHaveLength(2);
+
+    charts()[2]!.rangeSelected.emit({ from: 9_399, to: 9_401 });
+    fixture.detectChanges();
+    expect(charts()[3]!.pulses().map((pulse) => pulse.toaNs)).toEqual([1_000_020_000n]);
+    expect(charts()[3]!.activeFilters()).toHaveLength(3);
+    expect(charts()[3]!.filterEnabled()).toBe(false);
+    const chips = Array.from(element.querySelectorAll<HTMLElement>('.detail-card-wrap:nth-child(4) .detail-filter-chip'));
+    expect(chips).toHaveLength(3);
+    expect(chips[0]!.textContent).toContain('Power über TOA');
+    expect(chips[0]!.textContent).toContain('dBm');
+    expect(chips[1]!.textContent).toContain('ΔTOA');
+    expect(chips[1]!.textContent).toContain('µs');
+    expect(chips[2]!.textContent).toContain('Frequenz über TOA');
+    expect(chips[2]!.textContent).toContain('MHz');
+    charts()[3]!.rangeSelected.emit({ from: 0, to: 10 });
+    fixture.detectChanges();
+    expect(charts()[3]!.activeFilters()).toHaveLength(3);
+
+    chips[0]!.click();
+    fixture.detectChanges();
+    expect(charts()[1]!.activeFilters()).toHaveLength(0);
+    expect(charts()[2]!.activeFilters()).toHaveLength(1);
+    expect(charts()[3]!.activeFilters()).toHaveLength(2);
+    expect(element.querySelectorAll('.detail-card-wrap:nth-child(4) .detail-filter-chip')).toHaveLength(2);
+    fixture.destroy();
+  });
+
+  it('applies pulse-width detail filters and chips in nanoseconds', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { fixture, detail } = await setup();
+    detail.pulses.set([
+      { ...detailPulse(1_000_000_000n), pulseWidthNs: 500 },
+      { ...detailPulse(1_000_010_000n), pulseWidthNs: 700 },
+    ]);
+    fixture.detectChanges();
+
+    const charts = fixture.debugElement.queryAll(By.directive(IntegratedDetailChart))
+      .map((debugElement) => debugElement.componentInstance as IntegratedDetailChart);
+    charts[0]!.typeChanged.emit('width');
+    fixture.detectChanges();
+    charts[0]!.rangeSelected.emit({ from: 490, to: 510 });
+    fixture.detectChanges();
+
+    expect(charts[1]!.pulses().map((pulse) => pulse.pulseWidthNs)).toEqual([500]);
+    expect(charts[1]!.activeFilters()[0]!.label).toContain('490.0–510.0 ns');
     fixture.destroy();
   });
 
