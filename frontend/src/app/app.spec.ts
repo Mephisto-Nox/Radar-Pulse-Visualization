@@ -59,13 +59,13 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('renders the Pulse Vision navigation shell', async () => {
+  it('renders the Radar Pulse Visualization navigation shell', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/start');
     await fixture.whenStable();
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.brand strong')?.textContent).toContain('Pulse Vision');
+    expect(compiled.querySelector('.brand strong')?.textContent).toContain('Radar Pulse Visualization');
     expect(compiled.querySelectorAll('nav a').length).toBe(4);
     expect(compiled.querySelector('.language-switch')).toBeTruthy();
     expect(compiled.querySelector('.theme-toggle')).toBeTruthy();

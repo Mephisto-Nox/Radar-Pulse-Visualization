@@ -1,8 +1,8 @@
 <div class="app-shell">
   <aside class="sidebar" [attr.aria-label]="i18n.language() === 'de' ? 'Hauptnavigation' : 'Main navigation'">
     <a class="brand" routerLink="/waterfall" [attr.aria-label]="i18n.t('welcome')">
-      <span class="brand-mark" aria-hidden="true">P</span>
-      <span><strong>Pulse Vision</strong><small>RADAR ANALYTICS</small></span>
+      <span class="brand-mark" aria-hidden="true">R</span>
+      <span><strong>Radar Pulse Visualization</strong><small>RADAR ANALYTICS</small></span>
     </a>
     <div class="nav-label">{{ i18n.t('workspace') }}</div>
     <nav class="navigation">
@@ -17,7 +17,7 @@
   </aside>
   <main class="main-area">
     <header class="topbar">
-      <div class="breadcrumb"><span>Pulse Vision</span><span aria-hidden="true">/</span><strong>{{ i18n.t('workspace') }}</strong></div>
+      <div class="breadcrumb"><span>Radar Pulse Visualization</span><span aria-hidden="true">/</span><strong>{{ i18n.t('workspace') }}</strong></div>
       <div class="topbar-actions">
         <button class="theme-toggle" type="button" [attr.aria-label]="theme.theme() === 'dark' ? i18n.t('lightTheme') : i18n.t('darkTheme')" [attr.title]="theme.theme() === 'dark' ? i18n.t('lightTheme') : i18n.t('darkTheme')" (click)="toggleTheme()">
           <span aria-hidden="true">{{ theme.theme() === 'dark' ? '☼' : '◐' }}</span>
