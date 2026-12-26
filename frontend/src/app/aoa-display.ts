@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AoaRadiusMode, AoaSample, AoaSector, AoaTile } from './aoa-types';
 import { AoaStreamService } from './aoa-stream.service';
@@ -9,26 +10,34 @@ const RECEIVER_COLORS = ['#70c6f0', '#f5c66b', '#bd9af4', '#81d5ae', '#ef94a8', 
 
 @Component({
   selector: 'app-aoa-display',
+  imports: [DecimalPipe],
   styleUrl: './aoa-display.scss',
   templateUrl: './aoa-display.html',
+  host: { '[class.integrated]': 'integrated()' },
 })
 export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
   protected readonly i18n = inject(LanguageService);
   protected readonly stream = inject(AoaStreamService);
   protected readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('aoaCanvas');
+  readonly integrated = input(false);
   readonly receiverId = input('RX-01');
   readonly timeWindowSeconds = input(10);
   readonly frequencyFromGHz = input(0);
   readonly frequencyToGHz = input(60);
+  readonly frequencyRangeAvailable = input(true);
   readonly amplitudeThresholdDbm = input(-65);
   readonly isPaused = input(false);
+  readonly radiusModeInput = input<AoaRadiusMode | null>(null);
+  readonly sector = input<AoaSector | null | undefined>(undefined);
   protected readonly sectorChanged = output<AoaSector | null>();
   protected readonly receiverChanged = output<string>();
   protected readonly selectedReceiverIds = signal<string[]>([]);
-  protected readonly radiusMode = signal<AoaRadiusMode>('amplitude');
+  protected readonly localRadiusMode = signal<AoaRadiusMode>('amplitude');
+  protected readonly radiusMode = computed(() => this.radiusModeInput() ?? this.localRadiusMode());
   protected readonly minAmplitudeDbm = signal(-80);
   protected readonly maxAmplitudeDbm = signal(-30);
-  protected readonly selectedSector = signal<AoaSector | null>(null);
+  protected readonly localSelectedSector = signal<AoaSector | null>(null);
+  protected readonly selectedSector = computed(() => this.sector() === undefined ? this.localSelectedSector() : this.sector() ?? null);
   protected readonly dragEndAngle = signal<number | null>(null);
   protected readonly cursorReadout = signal('');
   protected readonly clockNow = signal(Date.now());
@@ -43,6 +52,7 @@ export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
   protected readonly pausedTiles = signal<AoaTile[] | null>(null);
   protected readonly displayTiles = computed(() => this.pausedTiles() ?? this.stream.tiles());
   protected readonly visibleTiles = computed(() => {
+    if (!this.frequencyRangeAvailable()) return [];
     const receiverIds = this.activeReceiverIds();
     const from = this.displayNowMs() - this.timeWindowSeconds() * 1_000;
     return this.displayTiles().filter((tile) => receiverIds.includes(tile.receiverId)
@@ -152,7 +162,7 @@ export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected setRadiusMode(value: string): void {
-    if (value === 'frequency' || value === 'age' || value === 'amplitude') this.radiusMode.set(value);
+    if (value === 'frequency' || value === 'age' || value === 'amplitude') this.localRadiusMode.set(value);
   }
 
   protected setMinAmplitude(value: string): void {
@@ -174,7 +184,7 @@ export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected clearSector(): void {
-    this.selectedSector.set(null);
+    this.localSelectedSector.set(null);
     this.sectorChanged.emit(null);
   }
 
@@ -194,7 +204,7 @@ export class AoaDisplay implements OnInit, AfterViewInit, OnDestroy {
     const angularWidth = (end - start + 360) % 360;
     if (angularWidth < 3 || angularWidth > 357) return;
     const sector = { startDegrees: start, endDegrees: end };
-    this.selectedSector.set(sector);
+    this.localSelectedSector.set(sector);
     this.sectorChanged.emit(sector);
   }
 

@@ -176,9 +176,12 @@ public class PulseDetailWebSocketHandler extends AbstractWebSocketHandler {
     private record Command(String type, String receiverId, Integer windowMs, String selectionMode,
                            Integer emitterRef, Double frequencyFromMHz, Double frequencyToMHz,
                            List<Double> frequenciesMHz, Double toleranceMHz, Double filterFrequencyFromMHz,
-                           Double filterFrequencyToMHz, Double angleFromDegrees,
+                           Double filterFrequencyToMHz, List<FrequencyRange> filterFrequencyRangesMHz,
+                           Double angleFromDegrees,
                            Double angleToDegrees, Double pulseWidthFromUs, Double pulseWidthToUs,
                            Double powerFromDbm, Double powerToDbm, Boolean paused) {}
+
+    record FrequencyRange(Double fromMHz, Double toMHz) {}
 
     private record DeltaBatch(List<PulseDetailStore.PulsePoint> pulses, int receivedCount,
                               int filteredCount, int droppedCount) {}
@@ -194,6 +197,7 @@ public class PulseDetailWebSocketHandler extends AbstractWebSocketHandler {
         private List<Double> frequenciesMHz = List.of();
         private double toleranceMHz = 0;
         private double filterFrequencyFromMHz = 0, filterFrequencyToMHz = 60_000;
+        private List<FrequencyRange> filterFrequencyRangesMHz = List.of(new FrequencyRange(0.0, 60_000.0));
         private double angleFromDegrees = 0, angleToDegrees = 360;
         private double pulseWidthFromUs = 0, pulseWidthToUs = 4_294.967;
         private double powerFromDbm = -3_276.8, powerToDbm = 3_276.7;
@@ -213,6 +217,8 @@ public class PulseDetailWebSocketHandler extends AbstractWebSocketHandler {
             toleranceMHz = Math.clamp(finiteOr(c.toleranceMHz(), 0), 0, 100);
             filterFrequencyFromMHz = Math.clamp(finiteOr(c.filterFrequencyFromMHz(), 0), 0, 60_000);
             filterFrequencyToMHz = Math.clamp(finiteOr(c.filterFrequencyToMHz(), 60_000), 0, 60_000);
+            filterFrequencyRangesMHz = normalizeFrequencyRanges(c.filterFrequencyRangesMHz(),
+                    filterFrequencyFromMHz, filterFrequencyToMHz);
             angleFromDegrees = Math.clamp(finiteOr(c.angleFromDegrees(), 0), 0, 360);
             angleToDegrees = Math.clamp(finiteOr(c.angleToDegrees(), 360), 0, 360);
             pulseWidthFromUs = Math.clamp(finiteOr(c.pulseWidthFromUs(), 0), 0, 4_294.967);
@@ -248,7 +254,7 @@ public class PulseDetailWebSocketHandler extends AbstractWebSocketHandler {
             boolean angleMatches = angleFromDegrees <= angleToDegrees
                     ? angle >= angleFromDegrees && angle <= angleToDegrees
                     : angle >= angleFromDegrees || angle <= angleToDegrees;
-            return angleMatches && frequency >= filterFrequencyFromMHz && frequency <= filterFrequencyToMHz
+            return angleMatches && matchesFrequencyRanges(frequency, filterFrequencyRangesMHz)
                     && width >= pulseWidthFromUs && width <= pulseWidthToUs
                     && power >= powerFromDbm && power <= powerToDbm;
         }
@@ -262,5 +268,25 @@ public class PulseDetailWebSocketHandler extends AbstractWebSocketHandler {
             };
         }
         private static double finiteOr(Double value, double fallback) { return value == null || !Double.isFinite(value) ? fallback : value; }
+    }
+
+    static boolean matchesFrequencyRanges(double frequencyMHz, List<FrequencyRange> ranges) {
+        return ranges.stream().anyMatch(range -> frequencyMHz >= range.fromMHz() && frequencyMHz <= range.toMHz());
+    }
+
+    private static List<FrequencyRange> normalizeFrequencyRanges(List<FrequencyRange> ranges,
+                                                                  double fallbackFromMHz, double fallbackToMHz) {
+        if (ranges == null) return List.of(new FrequencyRange(fallbackFromMHz, fallbackToMHz));
+        List<FrequencyRange> normalized = ranges.stream()
+                .filter(range -> range != null && range.fromMHz() != null && range.toMHz() != null
+                        && Double.isFinite(range.fromMHz()) && Double.isFinite(range.toMHz()))
+                .limit(32)
+                .map(range -> new FrequencyRange(Math.clamp(range.fromMHz(), 0, 60_000),
+                        Math.clamp(range.toMHz(), 0, 60_000)))
+                .filter(range -> range.fromMHz() < range.toMHz())
+                .toList();
+        return normalized.isEmpty()
+                ? List.of(new FrequencyRange(fallbackFromMHz, fallbackToMHz))
+                : normalized;
     }
 }

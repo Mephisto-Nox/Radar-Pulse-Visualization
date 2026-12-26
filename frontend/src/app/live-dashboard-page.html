@@ -1,3 +1,4 @@
+@if (!integrated()) {
 <header class="screen-heading">
   <div>
     <p class="eyebrow">{{ i18n.t('mainScreen') }}</p>
@@ -57,14 +58,22 @@
 
 <button class="detail-toggle" type="button" [attr.aria-expanded]="detailOpen()" (click)="detailOpen.update(open => !open)">{{ detailOpen() ? 'Detailfenster schliessen' : 'Pulsdetail öffnen' }}</button>
 @if (detailOpen()) { <app-pulse-detail-page [embedded]="true" /> }
+}
 
 <main class="waterfall-page">
   <section class="waterfall-panel" aria-labelledby="waterfall-heading">
     <header class="panel-heading">
-      <div class="panel-title"><span class="panel-mark waterfall-mark" aria-hidden="true">▥</span><div><h2 id="waterfall-heading">{{ i18n.t('dashboardTitle') }}</h2><p>{{ stream.selectedReceiver() }}</p></div></div>
+      <div class="panel-title"><span class="panel-mark waterfall-mark stream-status-icon"
+        [class.status-active]="integrated() && stream.status() === 'connected'"
+        [class.status-inactive]="integrated() && stream.status() !== 'connected' && stream.status() !== 'error'"
+        [class.status-warning]="integrated() && stream.status() === 'error'"
+        [attr.role]="integrated() ? 'status' : null"
+        [attr.aria-label]="integrated() ? i18n.t('dashboardTitle') + ': ' + statusText() : null"
+        [attr.title]="integrated() ? statusText() : null"
+        [attr.aria-hidden]="integrated() ? null : 'true'">▥</span><div><h2 id="waterfall-heading">{{ i18n.t('dashboardTitle') }}</h2><p>{{ stream.selectedReceiver() }}</p></div></div>
       <div class="panel-metrics">
         <span class="metric"><small>{{ i18n.t('reduction') }}</small><strong>{{ reductionPercent() | number:'1.0-0' }}%</strong></span>
-        <span class="metric" [class.latency-warning]="(latencyMs() ?? 0) > 2_000"><small>{{ i18n.t('latency') }}</small><strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong></span>
+        <span class="metric" [class.latency-warning]="isStale()"><small>{{ i18n.t('latency') }}</small><strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong></span>
       </div>
     </header>
     <div class="waterfall-layout">
@@ -72,14 +81,19 @@
         <span>{{ i18n.t('now') }}</span><span>−{{ stream.timeWindowSeconds() / 4 }} s</span><span>−{{ stream.timeWindowSeconds() / 2 }} s</span><span>−{{ stream.timeWindowSeconds() * 3 / 4 }} s</span><span>−{{ stream.timeWindowSeconds() }} s</span>
       </div>
       <div class="plot-wrap">
-        <canvas #waterfallCanvas class="waterfall-canvas" (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)" [attr.aria-label]="i18n.t('dashboardTitle') + ', ' + i18n.t('frequency') + ' über Zeit'" role="img"></canvas>
+        <canvas #waterfallCanvas class="waterfall-canvas" (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)" (keydown)="onCanvasKeydown($event)" [attr.aria-label]="i18n.t('dashboardTitle') + ', ' + i18n.t('frequency') + ' über Zeit'" [attr.aria-describedby]="integrated() ? 'waterfall-keyboard-hint' : null" [attr.tabindex]="integrated() ? 0 : null" role="img"></canvas>
+        @if (integrated()) {
+          @for (band of selectedBandPositions(); track $index) {
+            <span class="selected-frequency-band" [style.left.%]="band.left" [style.width.%]="band.width" aria-hidden="true"></span>
+          }
+        }
         @if (pointerStartX() !== null && selectionWidth() > 0) {
           <span class="zoom-selection" [style.left.%]="selectionLeft()" [style.width.%]="selectionWidth()" aria-hidden="true"></span>
         }
         @if (visibleRows().length === 0) {
           <div class="empty-plot" role="status">
             <strong>{{ i18n.t('noWaterfallData') }}</strong>
-            <span>{{ pipelineHint() }}</span>
+            <span>{{ dataUnavailable() ? i18n.t('waterfallDataUnavailable') : pipelineHint() }}</span>
             <small>{{ i18n.t('udpKafkaStatus', { udp: stream.udpStatus(), kafka: stream.kafkaStatus(), websocket: statusText() }) }}</small>
             <small>{{ i18n.t('pipelineCounters', {
               received: stream.pipelineMetrics().receivedDatagrams,
@@ -93,13 +107,23 @@
       </div>
     </div>
     <div class="frequency-axis">
-      @for (tick of [0, 0.25, 0.5, 0.75, 1]; track tick) {
-        <span>{{ (frequencyFromGHz() + (frequencyToGHz() - frequencyFromGHz()) * tick) | number:'1.0-1' }} GHz</span>
+      @for (tick of frequencyTicks(); track tick.value) {
+        <span [style.left.%]="tick.position" [class.edge-start]="tick.position === 0" [class.edge-end]="tick.position === 100">{{ tick.label }} GHz</span>
       }
     </div>
     <footer class="plot-footer">
-      <div class="density-legend"><span>{{ i18n.t('densityLegend') }}</span><div class="legend-gradient" aria-hidden="true"></div><small>0</small><small>log</small><small>max</small></div>
+      <div class="density-legend">
+        <span>{{ i18n.t('densityLegend') }}</span>
+        <div class="density-scale">
+          <small aria-hidden="true">{{ densityLegendValues()[0] }}</small>
+          <div class="legend-gradient" aria-hidden="true"></div>
+          <small aria-hidden="true">{{ densityLegendValues()[1] }}</small>
+        </div>
+      </div>
       <output class="cursor-readout" aria-live="polite">{{ cursorReadout() || (i18n.t('frequency') + ': ' + frequencyFromGHz().toFixed(1) + '–' + frequencyToGHz().toFixed(1) + ' GHz') }}</output>
+      @if (integrated()) {
+        <span id="waterfall-keyboard-hint" class="keyboard-hint">{{ i18n.t('integratedBrushKeyboardHint') }}</span>
+      }
     </footer>
   </section>
 

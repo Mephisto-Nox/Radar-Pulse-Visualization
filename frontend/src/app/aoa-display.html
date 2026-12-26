@@ -1,50 +1,74 @@
 <section class="aoa-panel" aria-labelledby="aoa-heading">
   <header class="panel-heading">
     <div class="panel-title">
-      <span class="panel-mark aoa-mark" aria-hidden="true">◎</span>
+      <span class="panel-mark aoa-mark stream-status-icon"
+        [class.status-active]="integrated() && stream.status() === 'connected'"
+        [class.status-inactive]="integrated() && stream.status() !== 'connected' && stream.status() !== 'error'"
+        [class.status-warning]="integrated() && stream.status() === 'error'"
+        [attr.role]="integrated() ? 'status' : null"
+        [attr.aria-label]="integrated() ? i18n.t('aoaTitle') + ': ' + statusText() : null"
+        [attr.title]="integrated() ? statusText() : null"
+        [attr.aria-hidden]="integrated() ? null : 'true'">◎</span>
       <div>
         <h2 id="aoa-heading">{{ i18n.t('aoaTitle') }}</h2>
         <p>{{ i18n.t('aoaSubtitle') }}</p>
       </div>
     </div>
-    <div class="aoa-status" [class.active]="stream.status() === 'connected'" [class.warning]="isStale() || stream.status() === 'error'">
-      <span class="status-light" aria-hidden="true"></span>{{ isPaused() ? i18n.t('paused') : statusText() }}
-    </div>
+    @if (integrated()) {
+      <div class="aoa-panel-metrics">
+        <span class="aoa-metric" [class.latency-warning]="isStale()">
+          <small>{{ i18n.t('latency') }}</small>
+          <strong>{{ latencyMs() === null ? '—' : (latencyMs() | number:'1.0-0') + ' ms' }}</strong>
+        </span>
+      </div>
+    }
+    @if (!integrated()) {
+      <div class="aoa-status" [class.active]="stream.status() === 'connected'" [class.warning]="isStale() || stream.status() === 'error'">
+        <span class="status-light" aria-hidden="true"></span>{{ isPaused() ? i18n.t('paused') : statusText() }}
+      </div>
+    }
   </header>
 
-  <div class="aoa-controls" [attr.aria-label]="i18n.t('aoaControls')">
-    <label class="receiver-picker">
-      <span>{{ i18n.t('receiver') }}</span>
-      <select multiple size="2" (change)="setSelectedReceivers($event)" [attr.aria-label]="i18n.t('aoaReceiversHint')">
-        @for (receiver of stream.receivers(); track receiver) {
-          <option [value]="receiver" [selected]="activeReceiverIds().includes(receiver)">{{ receiver }}{{ receiver === stream.defaultReceiverId() ? ' · ' + i18n.t('defaultUdpReceiver') : '' }}</option>
+  @if (!integrated()) {
+    <div class="aoa-controls" [attr.aria-label]="i18n.t('aoaControls')">
+      @if (!integrated()) {
+        <label class="receiver-picker">
+          <span>{{ i18n.t('receiver') }}</span>
+          <select multiple size="2" (change)="setSelectedReceivers($event)" [attr.aria-label]="i18n.t('aoaReceiversHint')">
+            @for (receiver of stream.receivers(); track receiver) {
+              <option [value]="receiver" [selected]="activeReceiverIds().includes(receiver)">{{ receiver }}{{ receiver === stream.defaultReceiverId() ? ' · ' + i18n.t('defaultUdpReceiver') : '' }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>{{ i18n.t('radiusMode') }}</span>
+          <select [value]="radiusMode()" (change)="setRadiusMode($any($event.target).value)">
+            <option value="amplitude">{{ i18n.t('amplitude') }}</option>
+            <option value="frequency">{{ i18n.t('frequency') }}</option>
+            <option value="age">{{ i18n.t('pulseAge') }}</option>
+          </select>
+        </label>
+        @if (radiusMode() === 'amplitude') {
+          <fieldset class="amplitude-range">
+            <legend>{{ i18n.t('displayedAmplitude') }}</legend>
+            <label><span>{{ i18n.t('minimum') }}</span><input type="number" min="-200" max="99" step="1" [value]="minAmplitudeDbm()" (change)="setMinAmplitude($any($event.target).value)" /></label>
+            <label><span>{{ i18n.t('maximum') }}</span><input type="number" min="-199" max="100" step="1" [value]="maxAmplitudeDbm()" (change)="setMaxAmplitude($any($event.target).value)" /></label>
+            <span>dBm</span>
+          </fieldset>
         }
-      </select>
-    </label>
-    <label>
-      <span>{{ i18n.t('radiusMode') }}</span>
-      <select [value]="radiusMode()" (change)="setRadiusMode($any($event.target).value)">
-        <option value="amplitude">{{ i18n.t('amplitude') }}</option>
-        <option value="frequency">{{ i18n.t('frequency') }}</option>
-        <option value="age">{{ i18n.t('pulseAge') }}</option>
-      </select>
-    </label>
-    @if (radiusMode() === 'amplitude') {
-      <fieldset class="amplitude-range">
-        <legend>{{ i18n.t('displayedAmplitude') }}</legend>
-        <label><span>{{ i18n.t('minimum') }}</span><input type="number" min="-200" max="99" step="1" [value]="minAmplitudeDbm()" (change)="setMinAmplitude($any($event.target).value)" /></label>
-        <label><span>{{ i18n.t('maximum') }}</span><input type="number" min="-199" max="100" step="1" [value]="maxAmplitudeDbm()" (change)="setMaxAmplitude($any($event.target).value)" /></label>
-        <span>dBm</span>
-      </fieldset>
-    }
-    <div class="reference-note"><strong>0°</strong><span>{{ i18n.t('northReference') }}</span></div>
-    @if (selectedSector()) {
-      <button type="button" class="sector-clear" (click)="clearSector()">{{ i18n.t('clearSector') }}</button>
-    }
-  </div>
+        <div class="reference-note"><strong>0°</strong><span>{{ i18n.t('northReference') }}</span></div>
+      }
+      @if (selectedSector()) {
+        <button type="button" class="sector-clear" (click)="clearSector()">{{ i18n.t('clearSector') }}</button>
+      }
+    </div>
+  }
 
-  @if (isStale()) {
+  @if (!integrated() && isStale()) {
     <div class="aoa-notice" role="status">{{ i18n.t('staleWarning') }}</div>
+  }
+  @if (!frequencyRangeAvailable()) {
+    <div class="aoa-notice" role="status">{{ i18n.t('integratedFrequencyNoOverlap') }}</div>
   }
   @if (hasGap()) {
     <div class="aoa-notice gap" role="status">{{ i18n.t('gapWarning') }}</div>
