@@ -1,7 +1,7 @@
 <div class="app-shell" [class.integrated-shell]="isIntegratedView()">
   @if (!isIntegratedView()) {
     <aside class="sidebar" [attr.aria-label]="i18n.language() === 'de' ? 'Hauptnavigation' : 'Main navigation'">
-      <a class="brand" routerLink="/waterfall" [attr.aria-label]="i18n.t('welcome')">
+      <a class="brand" routerLink="/integrated" [attr.aria-label]="i18n.t('welcome')">
         <span class="brand-mark" aria-hidden="true">P</span>
         <span><strong>Radar Pulse Visualization</strong><small>RADAR ANALYTICS</small></span>
       </a>

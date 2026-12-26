@@ -59,6 +59,12 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
+  it('redirects the root URL to the integrated live view', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    expect(router.url).toBe('/integrated');
+  });
+
   it('renders the Radar Pulse Visualization navigation shell', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/start');
@@ -79,6 +85,7 @@ describe('App', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Live-Übersicht öffnen');
+    expect(compiled.querySelector<HTMLAnchorElement>('.primary-action')?.getAttribute('href')).toBe('/integrated');
   });
 
   it('renders waterfall and AOA as separate pages', async () => {

@@ -6,7 +6,7 @@ import { PulseDetailPage } from './pulse-detail-page';
 import { IntegratedLivePage } from './integrated-live-page';
 
 export const routes: Routes = [
-	{ path: '', pathMatch: 'full', redirectTo: 'start' },
+	{ path: '', pathMatch: 'full', redirectTo: 'integrated' },
 	{ path: 'start', component: StartPage },
 	{ path: 'dashboard', pathMatch: 'full', redirectTo: 'waterfall' },
 	{ path: 'waterfall', component: LiveDashboardPage },
