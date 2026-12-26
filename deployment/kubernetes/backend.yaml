@@ -19,7 +19,7 @@ spec:
           image: ghcr.io/mephisto-nox/radar-pulse-vis/backend:REPLACE_WITH_TAG
           env:
             - name: JAVA_TOOL_OPTIONS
-              value: -XX:MaxRAMPercentage=60.0
+              value: -XX:MaxRAMPercentage=50.0
             - name: REDIS_HOST
               value: redis
             - name: REDIS_PORT
@@ -45,10 +45,10 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 1Gi
+              memory: 1536Mi
             limits:
               cpu: "1"
-              memory: 2Gi
+              memory: 3Gi
 ---
 apiVersion: v1
 kind: Service

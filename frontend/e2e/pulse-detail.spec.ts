@@ -7,9 +7,11 @@ test('mock Arrow stream supports frequency selection, window changes and pause/r
   await expect(page.locator('.stats strong').first()).toHaveText(/^[1-9]\d*$/, { timeout: 10_000 });
 
   await page.getByRole('button', { name: 'Frequenzbereich' }).click();
-  await expect(page.getByLabel('Von (MHz)')).toBeVisible();
-  await page.getByLabel('Bis (MHz)').fill('9300');
-  await page.getByLabel('Bis (MHz)').dispatchEvent('change');
+  const frequencyFrom = page.getByRole('spinbutton', { name: 'Von (MHz)', exact: true });
+  const frequencyTo = page.getByRole('spinbutton', { name: 'Bis (MHz)', exact: true });
+  await expect(frequencyFrom).toBeVisible();
+  await frequencyTo.fill('9300');
+  await frequencyTo.dispatchEvent('change');
   await expect(page.getByRole('alert')).toBeVisible();
 
   await page.getByLabel('Zeitfenster').selectOption('500');

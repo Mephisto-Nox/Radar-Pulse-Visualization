@@ -4,8 +4,8 @@
   <groupId>com.github.mephisto_nox.radar_pulse_vis</groupId>
   <artifactId>pulse-vision-api</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>Pulse Vision API</name>
-  <description>Startfähiger API-Platzhalter für Pulse Vision.</description>
+  <name>Radar Pulse Visualization API</name>
+  <description>Startfähiger API-Platzhalter für Radar Pulse Visualization.</description>
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>

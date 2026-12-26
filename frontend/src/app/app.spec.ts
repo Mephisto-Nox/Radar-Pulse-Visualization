@@ -59,13 +59,19 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('renders the Pulse Vision navigation shell', async () => {
+  it('redirects the root URL to the integrated live view', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    expect(router.url).toBe('/integrated');
+  });
+
+  it('renders the Radar Pulse Visualization navigation shell', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/start');
     await fixture.whenStable();
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.brand strong')?.textContent).toContain('Pulse Vision');
+    expect(compiled.querySelector('.brand strong')?.textContent).toContain('Radar Pulse Visualization');
     expect(compiled.querySelectorAll('nav a').length).toBe(5);
     expect(compiled.querySelector('nav a[href="/integrated"]')).toBeTruthy();
     expect(compiled.querySelector('.language-switch')).toBeTruthy();
@@ -79,6 +85,7 @@ describe('App', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Live-Übersicht öffnen');
+    expect(compiled.querySelector<HTMLAnchorElement>('.primary-action')?.getAttribute('href')).toBe('/integrated');
   });
 
   it('renders waterfall and AOA as separate pages', async () => {

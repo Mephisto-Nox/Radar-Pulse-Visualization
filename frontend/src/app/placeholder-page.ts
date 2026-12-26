@@ -28,7 +28,7 @@ import { ActivatedRoute } from '@angular/router';
       <article class="info-card"><span class="info-icon blue">◷</span><div><h3>Analyse</h3><p>Emitter-Analyse ist noch nicht aktiviert.</p></div><span class="tiny-status"></span></article>
       <article class="info-card"><span class="info-icon violet">▤</span><div><h3>Visualisierung</h3><p>Diagramme werden später mit Live-Daten gefüllt.</p></div><span class="tiny-status"></span></article>
     </div>
-    <footer class="page-footer"><span>Pulse Vision · Entwicklungsumgebung</span><span>Keine Daten werden verarbeitet oder gespeichert</span></footer>
+    <footer class="page-footer"><span>Radar Pulse Visualization · Entwicklungsumgebung</span><span>Keine Daten werden verarbeitet oder gespeichert</span></footer>
   `,
   styles: [`
     :host { display: block; }
