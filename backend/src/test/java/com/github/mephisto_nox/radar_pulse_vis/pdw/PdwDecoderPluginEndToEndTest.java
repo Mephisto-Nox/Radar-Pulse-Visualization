@@ -1,6 +1,7 @@
 package com.github.mephisto_nox.radar_pulse_vis.pdw;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,7 @@ import com.github.mephisto_nox.radar_pulse_vis.detail.PulseDetailStore;
 import com.github.mephisto_nox.radar_pulse_vis.pdw.spi.PdwDatagramDecoder;
 import com.github.mephisto_nox.radar_pulse_vis.waterfall.WaterfallAggregator;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -36,8 +38,9 @@ class PdwDecoderPluginEndToEndTest {
         Path pluginDirectory = Files.createDirectory(temporaryDirectory.resolve("plugins"));
         TestPdwDecoderPluginJar.create(pluginDirectory, PROVIDER_CLASS, PLUGIN_SOURCE);
         ObjectMapper objectMapper = new ObjectMapper();
-        JsonNode format = readFormatDescription(objectMapper);
-        JsonNode vector = format.path("test_vector");
+        JsonNode testVector = readTestVector(objectMapper);
+        assertThat(testVector.path("format_id").asText()).isEqualTo(DECODER_ID);
+        JsonNode vector = testVector.path("test_vector");
         byte[] datagram = HexFormat.of().parseHex(vector.path("datagram_hex").asText());
         JsonNode expectedVector = vector.path("expected");
         List<Pdw> expectedPdws = readExpectedPdws(expectedVector.path("pdws"));
@@ -92,16 +95,38 @@ class PdwDecoderPluginEndToEndTest {
         }
     }
 
-    private JsonNode readFormatDescription(ObjectMapper objectMapper) throws IOException {
+    @Test
+    void documentedVectorMatchesTheClasspathFixtureWhenDocumentationIsAvailable() throws Exception {
+        Path description = findFormatDescription();
+        assumeTrue(description != null, "The backend-only Docker build context does not include docs/");
+
+        ObjectMapper objectMapper = new ObjectMapper();
+        JsonNode fixture = readTestVector(objectMapper);
+        JsonNode documented = objectMapper.readTree(description.toFile());
+
+        assertThat(documented.path("format").path("id").asText()).isEqualTo(fixture.path("format_id").asText());
+        assertThat(documented.path("test_vector")).isEqualTo(fixture.path("test_vector"));
+    }
+
+    private JsonNode readTestVector(ObjectMapper objectMapper) throws IOException {
+        try (InputStream input = getClass().getResourceAsStream("/pdw/pvd1-e2e-test-vector.json")) {
+            if (input == null) {
+                throw new IOException("Could not load the PVD1 E2E test vector resource");
+            }
+            return objectMapper.readTree(input);
+        }
+    }
+
+    private Path findFormatDescription() {
         Path directory = Path.of("").toAbsolutePath();
         while (directory != null) {
             Path description = directory.resolve("docs/interfaces/pdw-format-description-plugin-e2e.json");
             if (Files.isRegularFile(description)) {
-                return objectMapper.readTree(description.toFile());
+                return description;
             }
             directory = directory.getParent();
         }
-        throw new IOException("Could not locate the documented PVD1 E2E test format");
+        return null;
     }
 
     private List<Pdw> readExpectedPdws(JsonNode pdws) {
