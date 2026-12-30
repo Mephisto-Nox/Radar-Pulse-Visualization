@@ -3,7 +3,8 @@ package com.github.mephisto_nox.radar_pulse_vis.receiver;
 import com.github.mephisto_nox.radar_pulse_vis.pdw.InvalidPdwDatagramException;
 import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwIngestMetrics;
 import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwKafkaPublisher;
-import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwPacketDecoder;
+import com.github.mephisto_nox.radar_pulse_vis.pdw.PdwDecoderExecutionException;
+import com.github.mephisto_nox.radar_pulse_vis.pdw.spi.PdwDatagramDecoder;
 import java.io.IOException;
 import java.net.Inet6Address;
 import java.net.InetAddress;
@@ -45,7 +46,7 @@ public class ReceiverStreamRuntime {
 
     private final StringRedisTemplate redis;
     private final ReceiverStreamStore store;
-    private final PdwPacketDecoder decoder;
+    private final PdwDatagramDecoder decoder;
     private final PdwKafkaPublisher publisher;
     private final PdwIngestMetrics metrics;
     private final String instanceId;
@@ -61,7 +62,7 @@ public class ReceiverStreamRuntime {
     public ReceiverStreamRuntime(
             StringRedisTemplate redis,
             ReceiverStreamStore store,
-            PdwPacketDecoder decoder,
+            PdwDatagramDecoder decoder,
             PdwKafkaPublisher publisher,
             PdwIngestMetrics metrics,
             @Value("${pulsevision.instance-id:local}") String instanceId,
@@ -213,6 +214,14 @@ public class ReceiverStreamRuntime {
                 publisher.publish(batch);
             } catch (InvalidPdwDatagramException exception) {
                 metrics.datagramRejected();
+            } catch (PdwDecoderExecutionException exception) {
+                metrics.decoderFailed();
+                logger.error("PDW decoder {} failed for multicast receiver {}; stopping this stream",
+                        exception.decoderId(), receiverId, exception);
+                sockets.remove(receiverId, active);
+                if (!close(active)) cleanupPending.put(receiverId, active);
+                setStatus(receiverId, "FAILED:decoder failure", active.revision);
+                return;
             } catch (IOException exception) {
                 if (active.channel.isOpen()) {
                     logger.warn("Multicast receive failed for receiver {}", receiverId, exception);

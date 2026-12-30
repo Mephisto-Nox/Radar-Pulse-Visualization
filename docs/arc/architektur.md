@@ -17,8 +17,9 @@ Radar Pulse Visualization nimmt PDW-Datagramme entgegen und stellt daraus Wasser
 
 - Monorepo mit Java 25 / Spring Boot Backend und Angular 22 Frontend.
 - Kafka ist der Puffer und Verteilpunkt zwischen UDP-Eingang und den Projektionen.
+- Ein beim Backendstart gewählter PDW-Decoder normalisiert das konfigurierte Datagrammformat auf den gemeinsamen Batch-Vertrag. Zusätzliche Decoder können als externe JARs geladen werden.
 - Redis speichert Empfänger-/Multicast-Konfiguration und koordiniert aktive Stream-Lesevorgänge über Instanz-Leases.
-- Der unterstützte UDP-Datensatz ist das projektspezifische Simulator-/Testformat, kein festgelegter Herstellerstandard: [PDW-Format](../interfaces/pdw-format-description.md).
+- Der integrierte UDP-Datensatz ist das projektspezifische Simulator-/Testformat, kein festgelegter Herstellerstandard: [PDW-Format](../interfaces/pdw-format-description.md). Weitere Formate können über die [Decoder-Plugin-Schnittstelle](../interfaces/pdw-decoder-plugin.md) eingebunden werden.
 - Die Receiver-ID wird statisch konfiguriert (`RECEIVER_ID`); sie steht nicht im Datagramm.
 - Lokale Ausführung über Docker Compose; Kubernetes-Manifeste sind Beispiele mit zu ersetzenden Image- und Ingress-Werten.
 
@@ -53,7 +54,7 @@ Das Backend verantwortet Validierung, Kafka-Publikation, Aggregation und Kachelb
 
 | Baustein | Verantwortung |
 |---|---|
-| `pdw` | UDP-Socket, Decoder/CRC-Prüfung, PDW-Datentypen, begrenzte Publish-Queue, Kafka-Publisher |
+| `pdw` | UDP-Socket, versionierte Decoder-SPI, eingebauter Decoder, Startzeit-Plugin-Registry, PDW-Datentypen, begrenzte Publish-Queue, Kafka-Publisher |
 | `waterfall` | Kafka-Consumer, 100-ms-Histogrammzeilen, Historie, Zoom-/Übersichtskacheln und `/ws/waterfall` |
 | `aoa` | Eigenständiger Kafka-Consumer, kompakte AOA-Zeilen, clientkonfigurierte Kacheln und `/ws/aoa` |
 | `detail` | Begrenzter, flüchtiger Pulsdetail-Cache sowie REST- und WebSocket-Zugriff |
@@ -66,12 +67,13 @@ Wasserfallzeilen enthalten 600 Frequenz- und 41 Amplitudenbins; Zoomkacheln verw
 
 ## 6. Laufzeitsicht
 
-1. `PdwUdpReceiver` empfängt ein Datagramm, versieht den Batch mit Empfangszeit und konfigurierter Receiver-ID und ruft den Decoder auf.
-2. `PdwPacketDecoder` prüft Header, Sync-Wort, deklarierte Länge und CRC-32 über die PDW-Nutzdaten. Ungültige Datagramme werden verworfen und gezählt.
-3. `PdwKafkaPublisher` serialisiert gültige Batches als JSON und sendet sie mit Receiver-ID als Schlüssel an den konfigurierten Topic.
-4. Waterfall- und AOA-Consumer aggregieren unabhängig. Verspätete Batches können Zeilen innerhalb der Retention korrigieren; ältere Batches werden verworfen.
-5. Pulse-Detail-Daten werden in einem begrenzten, empfängerspezifischen Cache gehalten und nur für abonnierte Detailansichten über das WebSocket oder REST bereitgestellt.
-6. WebSocket-Clients senden ihre Ansichtsparameter. Das Backend liefert geänderte Kacheln beziehungsweise Detaildaten; die Browser aktualisieren ihre Anzeige.
+1. Beim Start wählt die Plugin-Registry genau einen Decoder anhand von `UDP_DECODER_ID`. Externe Provider-JARs werden aus dem konfigurierten read-only Plugin-Verzeichnis geladen; fehlende oder inkompatible Auswahlen verhindern den Start.
+2. `PdwUdpReceiver` und alle Multicast-Reader rufen dieselbe thread-sichere Decoderinstanz mit Datagrammbytes, tatsächlicher Länge, Receiver-ID und Empfangszeit auf.
+3. Der integrierte `simulator-v1`-Decoder prüft Header, Sync-Wort, deklarierte Länge und CRC-32 über die PDW-Nutzdaten. Ungültige Datagramme werden verworfen und gezählt; Plugin-Decoder müssen dieselbe Validierungs- und Normalisierungsverantwortung erfüllen.
+4. `PdwKafkaPublisher` serialisiert gültige normalisierte Batches als JSON und sendet sie mit Receiver-ID als Schlüssel an den konfigurierten Topic.
+5. Waterfall- und AOA-Consumer aggregieren unabhängig. Verspätete Batches können Zeilen innerhalb der Retention korrigieren; ältere Batches werden verworfen.
+6. Pulse-Detail-Daten werden in einem begrenzten, empfängerspezifischen Cache gehalten und nur für abonnierte Detailansichten über das WebSocket oder REST bereitgestellt.
+7. WebSocket-Clients senden ihre Ansichtsparameter. Das Backend liefert geänderte Kacheln beziehungsweise Detaildaten; die Browser aktualisieren ihre Anzeige.
 
 ## 7. Verteilungssicht
 
@@ -84,6 +86,7 @@ Wasserfallzeilen enthalten 600 Frequenz- und 41 Amplitudenbins; Zoomkacheln verw
 
 - **Zeit und Retention:** Waterfall- und AOA-Zeilen verwenden 100-ms-Intervalle und bis zu 30 Sekunden Empfangszeit-Historie. Pulsdetails werden zusätzlich in einem begrenzten, volatilem Cache gehalten.
 - **Überlast:** Publisher-Queue und Detaildatenpuffer sind begrenzt; bei Sättigung werden neue Batches beziehungsweise Detailpunkte verworfen. Kafka-Lag und Paketverluste müssen über Metriken/Betriebsbeobachtung bewertet werden.
+- **Decoder-Plugin:** Provider werden einmal beim Start geladen. Decoder laufen synchron im Empfangsthread, müssen thread-sicher sein und dürfen den wiederverwendeten Datagrammpuffer nach `decode` nicht behalten.
 - **Integrität:** Datagramm-CRC und Sequenznummern; Sequenzlücken werden in den Kacheln sichtbar gemacht.
 - **WebSocket:** JSON für Status/Konfiguration, binäre Version-1-Formate (`PVWF`, `PVAO`) für Kacheln und Apache-Arrow-IPC-Daten für Pulsdetails. Langsame Clients werden begrenzt gepuffert.
 - **Diagnose:** `/api/health`, `/api/pdw/health`, `/api/pulses/detail` und Actuator Readiness/Liveness; Empfänger werden über `/v1/receivers` verwaltet. Die UI zeigt Verbindung, Datenankunft, Verzögerung und Lücken.
@@ -100,6 +103,8 @@ Wasserfallzeilen enthalten 600 Frequenz- und 41 Amplitudenbins; Zoomkacheln verw
 | In-Memory-Historie statt Datenbank | Geringe Latenz und einfache Retention; Neustart löscht die Aggregationshistorie. |
 | Redis für Empfänger- und Streamzustand | Ermöglicht Instanzkoordinierung und persistiert Streamkonfiguration außerhalb der Backendprozessspeicher; Redis-Ausfälle müssen in der Betriebsdiagnose sichtbar sein. |
 | Separater begrenzter Pulsdetailpfad | Detailabfragen erhalten einen selektiven, begrenzten Datenstrom statt PDW-Rohdaten über die Hauptprojektionskacheln. |
+| Ein Decoder pro Backend-Container | Verhindert Paket-Probeerkennung und ermöglicht einfache Startkonfiguration; alle UDP- und Multicast-Eingänge dieser Instanz verwenden dasselbe Format. |
+| In-Process-Decoder-Plugins | Vermeidet IPC und zusätzliche Paketkopien; Plugins sind vertrauenswürdiger Backend-Code und werden nicht sandboxed. |
 
 ## 10. Qualitätsanforderungen
 
