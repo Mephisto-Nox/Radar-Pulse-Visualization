@@ -124,3 +124,5 @@ Der SPI-Aufruf erfolgt einmal pro Datagramm und enthält keine Suche oder Reflex
 - Verhalten bei abgeschnittenen Paketen, ungültigen Längen, Prüfsummenfehlern und Grenzwerten.
 
 Das Projekt legt keine universelle maximale Eingangsrate fest. Das konkrete Deployment muss einen realistischen Zielwert festlegen und nachweisen, dass der Plugin-Decoder ihn ohne relevante Verschlechterung gegenüber `simulator-v1` und ohne unbounded Ressourcenverbrauch erfüllt.
+
+Der Backend-E2E-Test baut ein separates Plugin-JAR, lädt den Provider, sendet das dokumentierte alternative [PVD1-Testformat](pdw-format-description-plugin-e2e.json) per UDP und prüft die normalisierten Daten am Publisher sowie in Waterfall-Aggregation und Pulsdetail-Store. Das Format ist ausschließlich ein synthetischer Testvektor und kein Herstellerprotokoll.

@@ -11,8 +11,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
-import java.util.stream.Stream;
-import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -156,9 +154,6 @@ class PdwDecoderRegistryTest {
             String decoderId,
             int apiVersion,
             String decoderExpression) throws Exception {
-        Path sourceDirectory = Files.createDirectories(temporaryDirectory.resolve(providerClass + "-src"));
-        Path classesDirectory = Files.createDirectories(temporaryDirectory.resolve(providerClass + "-classes"));
-        Path sourceFile = sourceDirectory.resolve(providerClass + ".java");
         String source = """
                 package external;
 
@@ -176,31 +171,6 @@ class PdwDecoderRegistryTest {
                     }
                 }
                 """.formatted(providerClass, decoderId, apiVersion, decoderExpression);
-        Files.writeString(sourceFile, source);
-
-        var compiler = ToolProvider.getSystemJavaCompiler();
-        assertThat(compiler).as("JDK compiler is available to build external plugin fixture").isNotNull();
-        Path spiClasses = Path.of(PdwDatagramDecoder.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        int compilerResult = compiler.run(null, null, null,
-                "-classpath", spiClasses.toString(),
-                "-d", classesDirectory.toString(),
-                sourceFile.toString());
-        assertThat(compilerResult).as("external plugin fixture compiles").isZero();
-
-        Path pluginJar = pluginDirectory.resolve(providerClass + ".jar");
-        try (OutputStream output = Files.newOutputStream(pluginJar);
-             JarOutputStream jar = new JarOutputStream(output);
-             Stream<Path> classFiles = Files.walk(classesDirectory)) {
-            for (Path classFile : classFiles.filter(Files::isRegularFile).toList()) {
-                String entryName = classesDirectory.relativize(classFile).toString().replace('\\', '/');
-                jar.putNextEntry(new JarEntry(entryName));
-                Files.copy(classFile, jar);
-                jar.closeEntry();
-            }
-            jar.putNextEntry(new JarEntry("META-INF/services/"
-                    + "com.github.mephisto_nox.radar_pulse_vis.pdw.spi.PdwDecoderProvider"));
-            jar.write(("external." + providerClass).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            jar.closeEntry();
-        }
+        TestPdwDecoderPluginJar.create(pluginDirectory, "external." + providerClass, source);
     }
 }
