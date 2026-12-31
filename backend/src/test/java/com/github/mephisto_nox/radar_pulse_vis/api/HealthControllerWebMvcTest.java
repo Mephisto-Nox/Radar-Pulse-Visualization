@@ -35,6 +35,7 @@ class HealthControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.udpReceiver").value("UP"))
                 .andExpect(jsonPath("$.kafkaPublisherWorker").value("UP"))
+                .andExpect(jsonPath("$.decoderId").value("simulator-v1"))
                 .andExpect(jsonPath("$.metrics.receivedDatagrams").value(0));
     }
 }

@@ -6,14 +6,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
-import org.springframework.stereotype.Component;
 
-@Component
-public class PdwPacketDecoder {
+import com.github.mephisto_nox.radar_pulse_vis.pdw.spi.PdwDatagramDecoder;
+
+public class PdwPacketDecoder implements PdwDatagramDecoder {
     static final int HEADER_SIZE_BYTES = 22;
     static final int PDW_SIZE_BYTES = 24;
     static final int SYNC_WORD = 0xA5A55A5A;
 
+    @Override
     public PdwPacketBatch decode(byte[] datagram, int length, String receiverId, Instant receivedAt)
             throws InvalidPdwDatagramException {
         if (datagram == null || length < HEADER_SIZE_BYTES || length > datagram.length) {

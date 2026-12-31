@@ -9,6 +9,7 @@ public class PdwIngestMetrics {
     private final LongAdder receivedDatagrams = new LongAdder();
     private final LongAdder rejectedDatagrams = new LongAdder();
     private final LongAdder decodedPdws = new LongAdder();
+    private final LongAdder decoderFailures = new LongAdder();
     private final LongAdder droppedBatches = new LongAdder();
     private final LongAdder publishedBatches = new LongAdder();
     private final LongAdder publishFailures = new LongAdder();
@@ -19,6 +20,10 @@ public class PdwIngestMetrics {
         return rejectedDatagrams.sum();
     }
     public void pdwsDecoded(long count) { decodedPdws.add(count); }
+    public long decoderFailed() {
+        decoderFailures.increment();
+        return decoderFailures.sum();
+    }
     public long batchDropped() {
         droppedBatches.increment();
         return droppedBatches.sum();
@@ -31,6 +36,7 @@ public class PdwIngestMetrics {
                 "receivedDatagrams", receivedDatagrams.sum(),
                 "rejectedDatagrams", rejectedDatagrams.sum(),
                 "decodedPdws", decodedPdws.sum(),
+                "decoderFailures", decoderFailures.sum(),
                 "droppedBatches", droppedBatches.sum(),
                 "publishedBatches", publishedBatches.sum(),
                 "publishFailures", publishFailures.sum());

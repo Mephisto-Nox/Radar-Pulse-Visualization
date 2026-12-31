@@ -35,6 +35,8 @@ Open `http://localhost:8080`. German is the default UI language; use the DE/EN c
 
 The root URL (`/`) opens the integrated live view (`/integrated`), combining the waterfall, AOA, and pulse detail charts. The start page is available at `/start`; the standalone waterfall (`/waterfall`) and AOA (`/aoa`) pages remain available for independent diagnosis. The legacy `/dashboard` route redirects to `/waterfall`. Waterfall overview rows use 600 frequency bins by 41 amplitude bins; a selected band requests 2,000-bin zoom tiles. The AOA page consumes an independent Kafka group and streams polar rows with 1° angle bins, a bounded point sample, and density counts. The standalone pages retain their own receiver, time-window, frequency, amplitude-threshold, and pause controls.
 
+The backend selects one PDW decoder per container at startup. Existing deployments use `simulator-v1`; see the [decoder plugin guide](docs/interfaces/pdw-decoder-plugin.md) to build and mount a trusted external decoder JAR without rebuilding the backend image.
+
 - `/` redirects to `/integrated`; `/start` displays the welcome overview, links to the integrated live view and AOA, and shows live UDP/Kafka status from `/api/pdw/health`.
 - `/waterfall` (the legacy `/dashboard` route redirects here): streams `600`-bin overview rows (`0–60 GHz`, `100 MHz` per bin) by `41` amplitude bins (`−80 to −40 dBm`), requests `2,000`-bin zoom tiles (`30 MHz` per bin) when a frequency band is selected, and includes an expandable embedded pulse-detail panel.
 - `/aoa`: consumes an independent Kafka consumer group and streams polar rows with 1° angle bins, density counts, and a bounded point sample (up to `3,000` points per visible window). Supports multi-receiver selection, radius modes (`amplitude`, `frequency`, `age`), and drag-to-select angular sector filtering for the waterfall and pulse-detail views.
@@ -46,6 +48,7 @@ Additional documentation is available in [`docs/`](docs/):
 - [Architecture overview](docs/arc/architektur.md)
 - [Application requirements](docs/spec/application-requirements.md)
 - [Simulator PDW format](docs/interfaces/pdw-format-description.md)
+- [PDW decoder plugin guide](docs/interfaces/pdw-decoder-plugin.md)
 - [Receiver stream API](docs/interfaces/receiver-stream-api.openapi.yaml)
 - [German user manual](docs/manuals/user-manual-de.md)
 - [English user manual](docs/manuals/user-manual-en.md)

@@ -44,13 +44,13 @@ Eine Feldtabelle mit Byte-Offsets und mindestens einem echten, freigegebenen Gol
 
 ## 3. Unterstützungsmodell festlegen
 
-Der aktuelle Code hat einen konkreten `PdwPacketDecoder`, aber keine Formatregistrierung oder Formatkonfiguration. Vor dem Coding entscheiden:
+Das Backend bietet eine versionierte [Decoder-Plugin-Schnittstelle](../interfaces/pdw-decoder-plugin.md). Der vorhandene `PdwPacketDecoder` bleibt als `simulator-v1` der Standard. Ein externes Plugin-JAR wird beim Start über `UDP_DECODER_ID` ausgewählt und muss gegen die SPI-Version des Backend-Images gebaut sein.
 
-- **Format ersetzt das bisherige Format:** Derselbe Decodervertrag bleibt bestehen; Senderkonfiguration und Formatdokumentation werden gemeinsam angepasst.
-- **Ein Format pro Deployment, konfigurierbar:** Eine explizite Spring-Konfiguration wählt beim Start einen Decoder. Unbekannte oder nicht unterstützte Kennungen müssen den Start mit einer verständlichen Fehlermeldung verhindern.
-- **Mehrere Formate gleichzeitig:** Das Format muss verlässlich pro Eingang bestimmbar sein, zum Beispiel über einen dokumentierten Header oder getrennte Listener. Nicht einfach alle Decoder nacheinander probieren: Das erschwert Diagnose und kann zufällige Fehlinterpretationen gültiger Daten verursachen.
+- **Ein Format pro Container:** Unicast- und alle Multicast-Eingänge einer Backend-Instanz verwenden denselben beim Start gewählten Decoder. Für parallel unterschiedliche Formate werden getrennte Instanzen/Deployments benötigt.
+- **Kein Autodetect:** Nicht mehrere Decoder nacheinander auf dasselbe Datagramm anwenden. Das erschwert Diagnose und kann zufällige Fehlinterpretationen gültiger Daten verursachen.
+- **Kein Image je Format:** Das generische Backend-Image lädt JARs aus einem extern gemounteten Plugin-Verzeichnis. JAR und Decoder-ID werden über Deployment-Konfiguration gesetzt; bei Änderungen wird der Container neu gestartet.
 
-Falls mehrere Decoder benötigt werden, einen kleinen gemeinsamen Decodervertrag einführen, der Datagrammbytes, tatsächliche Datagrammlänge, `receiverId` und Empfangszeit annimmt und einen normalisierten `PdwPacketBatch` zurückgibt. UDP- und Multicast-Aufrufer müssen denselben Auswahlmechanismus verwenden. Ein universeller, frei konfigurierbarer Binärparser ist nicht erforderlich, solange es nur wenige klar definierte Formate gibt.
+Die SPI erwartet einen Decoder, der Datagrammbytes, tatsächliche Datagrammlänge, `receiverId` und Empfangszeit annimmt und einen normalisierten `PdwPacketBatch` zurückgibt. Provider müssen eine eindeutige ID und API-Version angeben. Startfehler bei fehlender oder inkompatibler Auswahl werden nicht durch stillen Rückfall auf ein anderes Format verdeckt. Details zu Service-Descriptor, Packaging, Mount und Trust Boundary stehen im Plugin-Leitfaden.
 
 ## 4. Felder verlustfrei normalisieren
 
@@ -68,7 +68,7 @@ Eine explizite Zuordnung vom Quellfeld zum internen Feld erstellen. Die Umrechnu
 
 ## 5. Decoder implementieren
 
-Den passenden Decoder im Backend-Paket `pdw` implementieren und die Abhängigkeit sowohl im Unicast- als auch im Multicast-Eingang konsistent verdrahten.
+Den Decoder als Plugin-Implementierung erstellen und über einen `PdwDecoderProvider` registrieren. Der Plugin-Provider erzeugt den Decoder einmal beim Start. Einmaliges Plugin-Laden und die gemeinsame Auswahl für Unicast und Multicast übernimmt die Backend-Registry; Eingangs-Code muss für ein neues Format nicht angepasst werden.
 
 Der Decoder muss:
 
@@ -86,7 +86,7 @@ Das bestehende Format nutzt einen Big-Endian-Header, Little-Endian-PDWs, CRC-32 
 
 ## 6. Tests ergänzen
 
-Die vorhandenen Tests in [`PdwPacketDecoderTest`](../../backend/src/test/java/com/github/mephisto_nox/radar_pulse_vis/pdw/PdwPacketDecoderTest.java) sind ein Muster für direkte Decoder-Tests. Für jedes neue Format einen eigenen Test mit unabhängig aus der Spezifikation erstellten Bytes ergänzen.
+Die vorhandenen Tests in [`PdwPacketDecoderTest`](../../backend/src/test/java/com/github/mephisto_nox/radar_pulse_vis/pdw/PdwPacketDecoderTest.java) sind ein Muster für direkte Decoder-Tests. Für jedes neue Format einen eigenen Test mit unabhängig aus der Spezifikation erstellten Bytes ergänzen. Die Plugin-Auswahl und das Laden eines externen JARs werden zusätzlich in [`PdwDecoderRegistryTest`](../../backend/src/test/java/com/github/mephisto_nox/radar_pulse_vis/pdw/PdwDecoderRegistryTest.java) abgedeckt.
 
 Mindestens prüfen:
 
@@ -102,12 +102,13 @@ Mindestens prüfen:
 
 Die Testdaten so erzeugen oder dokumentieren, dass die erwarteten Byte-Offsets und die Prüfsumme unabhängig vom Decoder nachvollziehbar sind. Ein Test-Helper, der dieselbe fehlerhafte Offsetlogik wie der Decoder wiederholt, ist kein unabhängiger Nachweis.
 
-Wenn Decoder ausgewählt oder Eingänge angepasst werden, zusätzlich sicherstellen, dass UDP und Multicast den richtigen Decoder verwenden und ungültige Pakete weiterhin als verworfen gezählt werden. Bestehende Tests dürfen nicht durch pauschale Änderungen an ihren Erwartungen „repariert“ werden.
+Zusätzlich sicherstellen, dass der ausgewählte Decoder in UDP und Multicast denselben normalisierten Batch-Vertrag liefert und ungültige Pakete weiterhin als verworfen gezählt werden. Bestehende Tests dürfen nicht durch pauschale Änderungen an ihren Erwartungen „repariert“ werden.
 
 ## 7. Integration und Betriebsaspekte prüfen
 
 - Verifizieren, dass beide Empfangspfade dieselbe Formatkonfiguration und normalisierte Semantik verwenden.
-- Sicherstellen, dass Decoder-Ausnahmen weiterhin in `PdwUdpReceiver` beziehungsweise `ReceiverStreamRuntime` behandelt werden und `PdwIngestMetrics` Empfang, Ablehnung und dekodierte PDWs korrekt zählt.
+- Sicherstellen, dass fehlerhafte Nutzdaten als Ablehnungen zählen und unerwartete Pluginfehler den betroffenen Eingang explizit stoppen/als fehlgeschlagen markieren. `PdwIngestMetrics` muss Empfang, Ablehnung, Decoderfehler und dekodierte PDWs korrekt zählen.
+- Den Plugin-Code als vertrauenswürdigen Backend-Code behandeln; JARs nur aus kontrollierter Quelle und read-only mounten.
 - Prüfen, dass der Publisher weiterhin vollständige `PdwPacketBatch`-Objekte mit Receiver-ID als Kafka-Schlüssel serialisiert. Bei Schemaänderungen Kafka-Kompatibilität und Consumer-Rollout explizit planen.
 - Prüfen, ob Beispielsender, Simulatoren und [PDW-Formatspezifikation](../interfaces/pdw-format-description.md) aktualisiert werden müssen.
 - Keine Rohdatagramme oder vollständigen vertraulichen Nutzdaten loggen. Für Diagnosen genügen Zähler, Formatkennung und begrenzte Fehlerursachen.
@@ -125,7 +126,8 @@ mvnw.cmd -B verify
 Außerdem:
 
 - Bei Änderungen an Sender oder Testvektoren die passenden Simulator-/Integrationschecks ausführen.
-- Bei Änderungen am kanonischen Modell Frontend-Build und betroffene Backend- sowie Frontend-Tests ausführen.
+- Bei Änderungen am kanonischen Modell Frontend-Build und betroffene Backend- sowie Frontend-Tests ausführen. Der Backend-Build erzeugt außerdem das `decoder-spi`-Classifier-JAR.
+- Decoder-Durchsatz, p50/p99-Latenz, CPU/Allokationen und Queue-Verwerfungen bei repräsentativer Last mit demselben Datenstrom gegen den eingebauten Decoder vergleichen. Das Deployment muss einen konkreten Zielwert festlegen; es gibt keine universelle PDW-Rate.
 - Prüfen, dass ungültige Datagramme abgelehnt werden, gültige Daten im Wasserfall und AoA ankommen und im Ingest-Status korrekt gezählt werden.
 - Dokumentation, Formatversion und Beispielvektoren gemeinsam mit der Implementierung reviewen.
 
@@ -134,7 +136,7 @@ Außerdem:
 | Änderung | Typische Stellen |
 |---|---|
 | Neues Paket-/PDW-Layout | Decoder im Backend-Paket `pdw` |
-| Auswahl eines von mehreren Formaten | Spring-Konfiguration und gemeinsame Decoder-Injektion in UDP- und Multicast-Eingang |
+| Decoder-Plugin-Auswahl und -Packaging | `pdw.spi`, `PdwDecoderRegistry`, `UDP_DECODER_ID`, Plugin-Verzeichnis und `decoder-spi`-Classifier |
 | Neue oder anders skalierte Messfelder | `Pdw`, `PdwPacketBatch`, Detail-Store, Aggregatoren und gegebenenfalls WebSocket-Schema |
 | Geänderte Quelle/Transportparameter | Receiver-Konfiguration, `application.properties`, Deployment und Senderdokumentation |
 | Formatbeispiele und Byte-Referenz | `docs/interfaces/pdw-format-description.md` oder separates versionsbezogenes Formatdokument |

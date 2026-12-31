@@ -14,6 +14,10 @@ services:
       UDP_BIND_ADDRESS: ${UDP_BIND_ADDRESS:-0.0.0.0}
       UDP_PORT: ${UDP_PORT:-5005}
       RECEIVER_ID: ${RECEIVER_ID:?Set RECEIVER_ID}
+      UDP_DECODER_ID: ${UDP_DECODER_ID:-simulator-v1}
+      UDP_DECODER_PLUGIN_DIR: /opt/pulse-vision/plugins
+    volumes:
+      - "${DECODER_PLUGIN_DIR:-./decoder-plugins}:/opt/pulse-vision/plugins:ro"
     ports:
       - "${UDP_PORT:-5005}:${UDP_PORT:-5005}/udp"
 

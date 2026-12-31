@@ -1,0 +1,28 @@
+{
+  "format_id": "pvd1-e2e-test-v1",
+  "test_vector": {
+    "datagram_hex": "50564431010204030201b018dcdf02000000d0958f00204e0000dafdd2041100981cdcdf02000000e0bc8f00a86100002afeaa691d00",
+    "expected": {
+      "packet_sequence": 16909060,
+      "first_toa_us": 12345678,
+      "pdws": [
+        {
+          "toa_ns": 12345678000,
+          "rf_khz": 9410000,
+          "pw_ns": 20000,
+          "power_tenth_dbm": -550,
+          "aoa_hundredth_degree": 1234,
+          "emitter_ref": 17
+        },
+        {
+          "toa_ns": 12345679000,
+          "rf_khz": 9420000,
+          "pw_ns": 25000,
+          "power_tenth_dbm": -470,
+          "aoa_hundredth_degree": 27050,
+          "emitter_ref": 29
+        }
+      ]
+    }
+  }
+}

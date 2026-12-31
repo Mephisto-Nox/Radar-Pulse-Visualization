@@ -1,0 +1,116 @@
+{
+  "format": {
+    "id": "pvd1-e2e-test-v1",
+    "purpose": "Synthetic alternate format used only to exercise external PDW decoder plugins."
+  },
+  "udp": {
+    "host": "127.0.0.1",
+    "port": 5005,
+    "mtu_payload": 1472,
+    "count_ip_udp_headers": false,
+    "filler": "none"
+  },
+  "packet_header": {
+    "length_bytes": 10,
+    "byte_order": "little",
+    "fields": [
+      {
+        "name": "magic",
+        "offset": 0,
+        "type": "ascii[4]",
+        "const": "PVD1"
+      },
+      {
+        "name": "version",
+        "offset": 4,
+        "type": "u8",
+        "const": 1
+      },
+      {
+        "name": "pdw_count",
+        "offset": 5,
+        "type": "u8",
+        "source": "pdw_count",
+        "min": 1
+      },
+      {
+        "name": "seq",
+        "offset": 6,
+        "type": "u32",
+        "source": "packet_seq"
+      }
+    ]
+  },
+  "pdw_format": {
+    "record_length_bytes": 22,
+    "byte_order": "little",
+    "fields": [
+      {
+        "name": "toa_ns",
+        "offset": 0,
+        "type": "u64",
+        "source": "toa_ns"
+      },
+      {
+        "name": "freq_khz",
+        "offset": 8,
+        "type": "u32",
+        "source": "freq_khz"
+      },
+      {
+        "name": "pw_ns",
+        "offset": 12,
+        "type": "u32",
+        "source": "pw_ns"
+      },
+      {
+        "name": "power_0p1dbm",
+        "offset": 16,
+        "type": "i16",
+        "source": "power_0p1dbm"
+      },
+      {
+        "name": "aoa_0p01deg",
+        "offset": 18,
+        "type": "u16",
+        "source": "aoa_0p01deg"
+      },
+      {
+        "name": "emitter_id",
+        "offset": 20,
+        "type": "u16",
+        "source": "emitter_id"
+      }
+    ]
+  },
+  "validation": {
+    "checksum": "none",
+    "datagram_length": "exactly 10 + pdw_count * 22 bytes",
+    "first_toa_us": "floor(toa_ns of first PDW / 1000)"
+  },
+  "test_vector": {
+    "datagram_hex": "50564431010204030201b018dcdf02000000d0958f00204e0000dafdd2041100981cdcdf02000000e0bc8f00a86100002afeaa691d00",
+    "expected": {
+      "packet_sequence": 16909060,
+      "first_toa_us": 12345678,
+      "pdws": [
+        {
+          "toa_ns": 12345678000,
+          "rf_khz": 9410000,
+          "pw_ns": 20000,
+          "power_tenth_dbm": -550,
+          "aoa_hundredth_degree": 1234,
+          "emitter_ref": 17
+        },
+        {
+          "toa_ns": 12345679000,
+          "rf_khz": 9420000,
+          "pw_ns": 25000,
+          "power_tenth_dbm": -470,
+          "aoa_hundredth_degree": 27050,
+          "emitter_ref": 29
+        }
+      ]
+    }
+  }
+}

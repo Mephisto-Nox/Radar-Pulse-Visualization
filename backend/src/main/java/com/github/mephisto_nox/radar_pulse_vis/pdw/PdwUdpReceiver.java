@@ -8,6 +8,8 @@ import java.net.InetSocketAddress;
 import java.net.SocketException;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.github.mephisto_nox.radar_pulse_vis.pdw.spi.PdwDatagramDecoder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +23,7 @@ public class PdwUdpReceiver implements SmartLifecycle {
     private static final int DEFAULT_SOCKET_BUFFER_BYTES = 4 * 1024 * 1024;
     private static final long SHUTDOWN_WAIT_MILLIS = 2_000;
 
-    private final PdwPacketDecoder decoder;
+    private final PdwDatagramDecoder decoder;
     private final PdwKafkaPublisher publisher;
     private final PdwIngestMetrics metrics;
     private final String bindAddress;
@@ -34,7 +36,7 @@ public class PdwUdpReceiver implements SmartLifecycle {
     private Thread receiverThread;
 
     public PdwUdpReceiver(
-            PdwPacketDecoder decoder,
+            PdwDatagramDecoder decoder,
             PdwKafkaPublisher publisher,
             PdwIngestMetrics metrics,
             @Value("${pulsevision.udp.bind-address:0.0.0.0}") String bindAddress,
@@ -117,6 +119,13 @@ public class PdwUdpReceiver implements SmartLifecycle {
                 long rejected = metrics.datagramRejected();
                 if (rejected == 1 || rejected % 100 == 0) {
                     logger.warn("Rejected {} invalid PDW datagrams so far; latest reason: {}", rejected, exception.getMessage());
+                }
+            } catch (PdwDecoderExecutionException exception) {
+                metrics.decoderFailed();
+                logger.error("PDW decoder {} failed; stopping the UDP receiver", exception.decoderId(), exception);
+                running.set(false);
+                if (socket != null) {
+                    socket.close();
                 }
             } catch (SocketException exception) {
                 if (running.get()) {
